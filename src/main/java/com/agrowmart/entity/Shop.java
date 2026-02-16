@@ -11,10 +11,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.*;
 import net.minidev.json.annotate.JsonIgnore;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(name = "shops", uniqueConstraints = {
@@ -245,7 +248,17 @@ public class Shop {
 		public void setShopLicensePhotoStatus(DocumentStatus shopLicensePhotoStatus) {
 		    this.shopLicensePhotoStatus = shopLicensePhotoStatus;
 		}
+		@CreationTimestamp
+		@Column(name = "created_at", updatable = false, nullable = false)
+		private LocalDateTime createdAt;
 
+		public LocalDateTime getCreatedAt() {
+			return createdAt;
+		}
+
+		public void setCreatedAt(LocalDateTime createdAt) {
+			this.createdAt = createdAt;
+		}
 	
  
 }

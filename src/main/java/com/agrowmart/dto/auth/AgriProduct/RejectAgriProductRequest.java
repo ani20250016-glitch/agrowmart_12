@@ -1,6 +1,8 @@
+// src/main/java/com/agrowmart/admin_product_management/dto/RejectProductRequest.java
 package com.agrowmart.dto.auth.AgriProduct;
 
-public class RejectProductRequest {
+public class RejectAgriProductRequest {
+    
     private String reason;
 
     public String getReason() {

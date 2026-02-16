@@ -4,6 +4,9 @@ import com.agrowmart.entity.User;
 import com.agrowmart.entity.AgriProduct.BaseAgriProduct;
 import com.agrowmart.entity.AgriProduct.BaseAgriProduct.ApprovalStatus;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -50,4 +53,8 @@ public interface AgriProductRepository extends JpaRepository<BaseAgriProduct, Lo
     List<BaseAgriProduct> findByVendorAndApprovalStatus(User vendor, ApprovalStatus status);
     // Optional: count pending for dashboard
     long countByApprovalStatus(ApprovalStatus status);
+
+	Page<BaseAgriProduct> findAll(Specification<BaseAgriProduct> spec, Pageable pageable);
+	
+	List<BaseAgriProduct> findByVendorId(Long vendorId);
 }

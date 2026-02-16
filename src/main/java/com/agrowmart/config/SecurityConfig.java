@@ -1,6 +1,4 @@
-
 package com.agrowmart.config;
-
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,9 +19,12 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtFilter;
+    private final AdminJwtAuthenticationFilter adminJwtAuthenticationFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtFilter) {
+    public SecurityConfig(JwtAuthenticationFilter jwtFilter,
+                          AdminJwtAuthenticationFilter adminJwtAuthenticationFilter) {
         this.jwtFilter = jwtFilter;
+        this.adminJwtAuthenticationFilter = adminJwtAuthenticationFilter;
     }
 
     @Bean
@@ -34,16 +35,33 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
+        
+        // 1. Explicitly allow origins using patterns
         config.setAllowedOriginPatterns(List.of(
+                "http://localhost:5173",
                 "http://localhost:*",
+                "http://127.0.0.1:*",
                 "http://192.168.*:*",
                 "https://*.vercel.app",
                 "https://agrowmart.vercel.app",
                 "capacitor://localhost",
                 "http://localhost"
         ));
+
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
+        
+        // 2. FIXED: Explicitly list headers. DO NOT USE "*" with allowCredentials(true)
+        config.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                "Accept",
+                "X-Requested-With",
+                "Cache-Control",
+                "Origin",
+                "Access-Control-Request-Method",
+                "Access-Control-Request-Headers"
+        ));
+        
         config.setExposedHeaders(List.of("Authorization"));
         config.setAllowCredentials(true);
 
@@ -58,17 +76,18 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            
             .authorizeHttpRequests(auth -> auth
-                // ──────────────────────────────────────────────
-                // 1. COMPLETELY PUBLIC ENDPOINTS (No auth required)
-                // ──────────────────────────────────────────────
+                // Public Endpoints
                 .requestMatchers(
-                        "/api/auth/**",                     // login, register, OTP, forgot password
-                        "/api/customer/auth/**",            // customer login/register
-                        "/api/farmer/**",                   // farmer register
+                        "/api/admin/auth/**",          
+                        "/api/auth/**",
+                        "/api/customer/auth/**",
+                        "/api/farmer/**",
                         "/api/social/**",
-                        "/api/public/**",                   // public products, top vendors, etc.
+                        "/api/public/**",
                         "/api/products/search",
+                        "/api/shops/search",
                         "/api/doctors/all",
                         "/api/doctors/{id}",
                         "/api/notification/**",
@@ -77,75 +96,29 @@ public class SecurityConfig {
                         "/swagger-ui.html"
                 ).permitAll()
 
-                // Public GET access to all products (regular, women, agri)
+                // Website Content GET access
                 .requestMatchers(HttpMethod.GET,
                         "/api/products/**",
                         "/api/women-products/**",
                         "/api/v1/agri/products/**",
-                        "/api/v1/agri/products/search",
-                        "/api/categories/**"
+                        "/api/categories/**",
+                        "/api/admin/website-content/**" 
                 ).permitAll()
 
-                // Razorpay webhooks (must be public)
                 .requestMatchers("/webhook/razorpay", "/api/v1/subscription/webhook").permitAll()
+                .requestMatchers("/ws/**", "/ws").permitAll()
 
-                // ──────────────────────────────────────────────
-                // 2. WEBSOCKET ENDPOINT - Allow connection (important!)
-                // ──────────────────────────────────────────────
-                .requestMatchers("/ws/**", "/ws").permitAll()  // ← Required for real-time
+                // Protected Endpoints
+                .requestMatchers("/api/customer/**").hasAuthority("CUSTOMER")
+                .requestMatchers("/api/orders/vendor/**", "/api/products/**").hasAnyAuthority("VEGETABLE", "DAIRY", "SEAFOODMEAT", "WOMEN", "FARMER", "AGRI")
+                .requestMatchers("/api/admin/**").hasAnyAuthority("ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/v1/super/**").hasAuthority("SUPER_ADMIN")
 
-                // ──────────────────────────────────────────────
-                // 3. PROTECTED ENDPOINTS (Require authentication + role)
-                // ──────────────────────────────────────────────
-
-                // Customer protected routes
-                .requestMatchers(
-                        "/api/customer/me",
-                        "/api/customer/profile",
-                        "/api/customer/addresses/**",
-                        "/api/orders/my",
-                        "/api/orders/my/active",
-                        "/api/orders/{orderId}/status",
-                        "/api/orders/create",
-                        "/api/orders/cancel/**"
-                ).hasAuthority("CUSTOMER")
-
-                // Vendor protected routes (all vendor types)
-                .requestMatchers(
-                        "/api/orders/vendor/**",
-                        "/api/orders/pending",
-                        "/api/orders/scheduled",
-                        "/api/orders/accept/**",
-                        "/api/orders/reject/**",
-                        "/api/orders/{orderId}/ready",
-                        "/api/orders/{orderId}/generate-pickup-qr",
-                        "/api/orders/vendor/cancel/**",
-                        "/api/orders/cod-collected/**",
-                        "/api/products/**",
-                        "/api/women-products/**",
-                        "/api/v1/agri/products/**",
-                        "/api/auth/status",  // online/offline status
-                        "/api/vendor/free-gift-offer/**"
-                ).hasAnyAuthority("VEGETABLE", "DAIRY", "SEAFOODMEAT", "WOMEN", "FARMER", "AGRI")
-
-                // Delivery Partner protected routes
-                .requestMatchers(
-                        "/api/orders/{orderId}/scan",
-                        "/api/orders/{orderId}/deliver",
-                        "/api/orders/delivery/active"
-                ).hasAuthority("DELIVERY")
-
-                // Doctor protected routes
-                .requestMatchers("/api/doctors/profile/**").hasAuthority("DOCTOR")
-
-                // All other endpoints require authentication
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(adminJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 }
-
-
-

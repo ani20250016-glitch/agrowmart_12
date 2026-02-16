@@ -3,9 +3,16 @@ package com.agrowmart.controller;
 
 import com.agrowmart.dto.auth.shop.ShopRequest;
 import com.agrowmart.dto.auth.shop.ShopResponse;
+import com.agrowmart.dto.auth.shop.ShopSearchDTO;
+import com.agrowmart.dto.auth.shop.ShopSummaryDTO;
+import com.agrowmart.entity.Shop;
 import com.agrowmart.entity.User;
 import com.agrowmart.service.ShopService;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -143,4 +150,26 @@ public class ShopController {
  }
 
  
+// @PostMapping("/search")
+// public Page<ShopSummaryDTO> search(@RequestBody ShopSearchDTO filter) {
+//     return shopService.searchShops(filter);
+// }
+ 
+ @GetMapping("/search")
+ public ResponseEntity<Page<ShopSummaryDTO>> searchShops(
+         @RequestParam(required = false) String keyword,
+         @RequestParam(required = false) String city,
+         @RequestParam(required = false) String pincode,
+         @RequestParam(defaultValue = "0") int page,
+         @RequestParam(defaultValue = "20") int size) {
+
+     Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+
+     Page<Shop> shopsPage = shopService.searchShops(keyword, city, pincode, pageable);
+
+     // Direct mapping - most common & clean pattern
+     Page<ShopSummaryDTO> response = shopsPage.map(shopService::toSummary);
+
+     return ResponseEntity.ok(response);
+ }
 }

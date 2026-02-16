@@ -33,10 +33,10 @@ public class AdminSellerController {
 
     @GetMapping
     public ResponseEntity<ApiResponseDTO<?>> getAllVendors(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String search,
-            @RequestParam(required = false) AccountStatus status) {
+    		@RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "10") int size,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "status", required = false) AccountStatus status) {
 
         return ResponseEntity.ok(
                 sellerService.getVendors(page, size, search, status)
@@ -45,7 +45,7 @@ public class AdminSellerController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponseDTO<?>> getVendorProfile(
-            @PathVariable Long id) {
+    		@PathVariable("id") Long id){
 
         return ResponseEntity.ok(
                 new ApiResponseDTO<>(
@@ -58,7 +58,7 @@ public class AdminSellerController {
 
     @PutMapping("/{id}/approve")
     public ResponseEntity<ApiResponseDTO<?>> approve(
-            @PathVariable Long id) {
+    		@PathVariable("id") Long id) {
 
 //        verificationService.approveVendor(id);
     	// 21 Jan 
@@ -100,7 +100,7 @@ public class AdminSellerController {
 //    }
     @PutMapping("/{id}/reject")
     public ResponseEntity<ApiResponseDTO<?>> reject(
-            @PathVariable Long id,
+    		@PathVariable("id") Long id,
             @Valid @RequestBody DocumentVerificationRequestDTO request) {
 
         String reason;
@@ -122,7 +122,7 @@ public class AdminSellerController {
 
     @PutMapping("/{id}/block")
     public ResponseEntity<ApiResponseDTO<?>> block(
-            @PathVariable Long id) {
+    		@PathVariable("id") Long id) {
 
         sellerService.blockVendor(id);
         return ResponseEntity.ok(
@@ -132,7 +132,7 @@ public class AdminSellerController {
 
     @PutMapping("/{id}/unblock")
     public ResponseEntity<ApiResponseDTO<?>> unblock(
-            @PathVariable Long id) {
+    		@PathVariable("id") Long id){
 
         sellerService.unblockVendor(id);
         return ResponseEntity.ok(
@@ -142,7 +142,7 @@ public class AdminSellerController {
     
     @DeleteMapping("/{id}/delete")
     public ResponseEntity<ApiResponseDTO<?>> adminDeleteVendor(
-            @PathVariable Long id) {
+    		@PathVariable("id") Long id) {
 
         sellerService.adminSoftDeleteVendor(id);
 
@@ -153,7 +153,7 @@ public class AdminSellerController {
 
     @PostMapping("/{id}/restore")
     public ResponseEntity<ApiResponseDTO<?>> adminRestoreVendor(
-            @PathVariable Long id) {
+    		@PathVariable("id") Long id){
 
         sellerService.adminRestoreVendor(id);
 
@@ -177,7 +177,7 @@ public class AdminSellerController {
     
     @GetMapping("/{id}/audit-logs")
     public ResponseEntity<ApiResponseDTO<?>> getVendorAuditLogs(
-            @PathVariable Long id) {
+    		@PathVariable("id") Long id){
 
         return ResponseEntity.ok(
                 new ApiResponseDTO<>(
@@ -188,5 +188,23 @@ public class AdminSellerController {
         );
     }
 
+// // 🔥 NEW: Endpoint to see specific seller's products
+//    @GetMapping("/{id}/products")
+//    public ResponseEntity<ApiResponseDTO<?>> getVendorProducts(@PathVariable Long id) {
+//        return ResponseEntity.ok(new ApiResponseDTO<>(true, "Vendor products fetched", sellerService.getProductsByVendorId(id)));
+//    }
+    /**
+     * Get all products (Regular, Women, and Agri) for a specific seller
+     */
+    @GetMapping("/{id}/products")
+    public ResponseEntity<ApiResponseDTO<?>> getVendorProducts(@PathVariable Long id) {
+        return ResponseEntity.ok(
+                new ApiResponseDTO<>(
+                        true, 
+                        "Vendor products fetched successfully", 
+                        sellerService.getProductsByVendorId(id)
+                )
+        );
+    }
 
 }

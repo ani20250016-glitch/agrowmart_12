@@ -4,6 +4,7 @@ package com.agrowmart.admin_product_management;
 import com.agrowmart.dto.auth.AgriProduct.AgriProductResponseDTO;
 import com.agrowmart.dto.auth.AgriProduct.AgriVendorInfoDTO;
 import com.agrowmart.dto.auth.AgriProduct.PendingAgriProductDTO;
+import com.agrowmart.dto.auth.AgriProduct.RejectAgriProductRequest; // ← NEW: import the top-level DTO
 import com.agrowmart.entity.AgriProduct.BaseAgriProduct;
 import com.agrowmart.entity.AgriProduct.Fertilizer;
 import com.agrowmart.entity.AgriProduct.Pesticide;
@@ -30,6 +31,15 @@ public class AdminAgriProductController {
     
     @Autowired
     private AdminAgriProductService adminService;
+    
+ // View product details by ID (Admin)
+    @GetMapping("/{id}")
+    public ResponseEntity<PendingAgriProductDTO> getProductById(@PathVariable Long id) {
+        BaseAgriProduct product = adminService.getProductById(id);
+        PendingAgriProductDTO dto = convertToPendingDto(product);
+        return ResponseEntity.ok(dto);
+    }
+
 
     // Get all pending products for approval
     @GetMapping("/pending")
@@ -69,10 +79,11 @@ public class AdminAgriProductController {
     }
 
     // Reject a product
+ // Reject a product
     @PostMapping("/{id}/reject")
     public ResponseEntity<AgriProductResponseDTO> rejectProduct(
             @PathVariable Long id,
-            @RequestBody RejectProductRequest request) {
+            @RequestBody RejectAgriProductRequest request) {
         AgriProductResponseDTO rejectedProduct = adminService.rejectProduct(id, request.getReason());
         return ResponseEntity.ok(rejectedProduct);
     }
@@ -148,11 +159,16 @@ public class AdminAgriProductController {
                 product.getAgrilicenseNumber(),
                 product.getAgrilicenseType(),
                 product.getAgribatchNumber(),
+
+                product.getAgriImageUrls(),   // ✅ FIXED
+                product.getCreatedAt(),       // ✅ FIXED
+
                 product.getAgrimanufacturerName(),
                 product.getAgrimanufacturingDate(),
                 product.getAgriexpiryDate(),
                 product.getApprovalStatus(),
                 product.getRejectionReason(),
+
                 new AgriVendorInfoDTO(
                         product.getVendor().getId(),
                         product.getVendor().getName(),
@@ -162,19 +178,36 @@ public class AdminAgriProductController {
                         product.getVendor().getCity(),
                         product.getVendor().getState()
                 ),
-                fertilizerType, nutrientComposition, fcoNumber,
-                seedscropType, seedsvariety, seedClass,
-                seedsgerminationPercentage, seedsphysicalPurityPercentage, seedslotNumber,
-                pesticideType, pesticideActiveIngredient, pesticideToxicity,
-                pesticideCibrcNumber, pesticideFormulation,
-                pipeType, pipeSize, pipeLength, pipeBisNumber
+
+                fertilizerType,
+                nutrientComposition,
+                fcoNumber,
+
+                seedscropType,
+                seedsvariety,
+                seedClass,
+                seedsgerminationPercentage,
+                seedsphysicalPurityPercentage,
+                seedslotNumber,
+
+                pesticideType,
+                pesticideActiveIngredient,
+                pesticideToxicity,
+                pesticideCibrcNumber,
+                pesticideFormulation,
+
+                pipeType,
+                pipeSize,
+                pipeLength,
+                pipeBisNumber
         );
-    }
+
 }
 
-class RejectProductRequest {
-    private String reason;
-
-    public String getReason() { return reason; }
-    public void setReason(String reason) { this.reason = reason; }
+//class RejectProductRequest {
+//    private String reason;
+//
+//    public String getReason() { return reason; }
+//    public void setReason(String reason) { this.reason = reason; }
+//}
 }

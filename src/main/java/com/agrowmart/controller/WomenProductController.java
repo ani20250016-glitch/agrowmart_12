@@ -3,6 +3,7 @@ package com.agrowmart.controller;
 
 import com.agrowmart.dto.auth.women.*;
 import com.agrowmart.entity.User;
+import com.agrowmart.entity.WomenProduct;
 import com.agrowmart.service.WomenProductService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -132,5 +133,20 @@ public class WomenProductController {
         WomenProductResponseDTO updated = service.updateWomenProductStatus(id, isActive, user.getId());
 
         return ResponseEntity.ok(updated);
+    }
+    
+    @GetMapping("/search")
+    public ResponseEntity<Page<WomenProductResponseDTO>> searchPublic(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String category,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+
+        Page<WomenProduct> products = service.searchPublic(keyword, category, pageable);
+
+        Page<WomenProductResponseDTO> response = products.map(service::toDTO);
+        return ResponseEntity.ok(response);
     }
 }

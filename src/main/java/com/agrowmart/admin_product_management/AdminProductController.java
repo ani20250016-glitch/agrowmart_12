@@ -49,8 +49,8 @@ public class AdminProductController {
     // ──────────────────────────────────────────────
     @GetMapping("/products/{type}/{id}")
     public ResponseEntity<?> viewProductDetails(
-            @PathVariable String type,
-            @PathVariable Long id) {
+    		@PathVariable("type") String type,     // ← add ("type")
+            @PathVariable("id") Long id){
 
         if ("vendor".equalsIgnoreCase(type)) {
             return ResponseEntity.ok(productService.getProductByIdForAdminDTO(id));
@@ -82,7 +82,7 @@ public class AdminProductController {
     // ──────────────────────────────────────────────
     @PatchMapping("/products/{id}/approval")
     public ResponseEntity<?> handleProductApproval(
-            @PathVariable Long id,
+    		@PathVariable("id") Long id,
             @RequestBody @Valid ProductApprovalRequest request) {
 
         String action = (request.action() != null)
@@ -120,7 +120,7 @@ public class AdminProductController {
     // ──────────────────────────────────────────────
     @PatchMapping("/women-products/{id}/approval")
     public ResponseEntity<?> handleWomenProductApproval(
-            @PathVariable Long id,
+    		@PathVariable("id") Long id,
             @RequestBody @Valid WomenProductApprovalRequest request) {
 
         String action = (request.action() != null)
@@ -158,7 +158,7 @@ public class AdminProductController {
     // ──────────────────────────────────────────────
     @PatchMapping("/products/{id}/reject")
     public ResponseEntity<?> rejectProduct(
-            @PathVariable Long id,
+    		@PathVariable("id") Long id,
             @RequestBody @Valid ProductApprovalRequest request) {
 
         String reason = (request.rejectionReason() != null)
@@ -176,7 +176,7 @@ public class AdminProductController {
 
     @PatchMapping("/women-products/{id}/reject")
     public ResponseEntity<?> rejectWomenProduct(
-            @PathVariable Long id,
+    		@PathVariable("id") Long id,
             @RequestBody @Valid WomenProductApprovalRequest request) {
 
         String reason = (request.rejectionReason() != null)
@@ -196,13 +196,13 @@ public class AdminProductController {
     //  SEPARATE DELETE ENDPOINTS
     // ──────────────────────────────────────────────
     @DeleteMapping("/products/{id}")
-    public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteProduct(@PathVariable("id") Long id) {
         adminProductService.deleteProduct(id);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/women-products/{id}")
-    public ResponseEntity<Void> deleteWomenProduct(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteWomenProduct(@PathVariable("id") Long id) {
         adminProductService.deleteWomenProduct(id);
         return ResponseEntity.noContent().build();
     }
@@ -211,12 +211,12 @@ public class AdminProductController {
     //  RESTORE DELETED PRODUCTS
     // ──────────────────────────────────────────────
     @PatchMapping("/products/{id}/restore")
-    public ResponseEntity<?> restoreProduct(@PathVariable Long id) {
+    public ResponseEntity<?> restoreProduct(@PathVariable("id") Long id) {
         return ResponseEntity.ok(adminProductService.restoreProduct(id));
     }
 
     @PatchMapping("/women-products/{id}/restore")
-    public ResponseEntity<?> restoreWomenProduct(@PathVariable Long id) {
+    public ResponseEntity<?> restoreWomenProduct(@PathVariable("id") Long id){
         return ResponseEntity.ok(adminProductService.restoreWomenProduct(id));
     }
 }

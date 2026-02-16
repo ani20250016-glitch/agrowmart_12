@@ -6,6 +6,7 @@ import com.agrowmart.entity.Product.ProductStatus;
 import com.agrowmart.entity.WomenProduct;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -81,6 +82,7 @@ public interface WomenProductRepository extends JpaRepository<WomenProduct, Long
         	    ORDER BY wp.createdAt DESC
         	""")
         	List<WomenProduct> findAllWithSellerAndShopOrderByCreatedAtDesc();
+		Page<WomenProduct> findAll(Specification<WomenProduct> spec, Pageable pageable);
 
     // ──── NO MORE DeletedFalse method below this line ────
 }

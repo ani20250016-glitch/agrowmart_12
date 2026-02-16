@@ -2,6 +2,7 @@
 package com.agrowmart.controller;
 
 import com.agrowmart.dto.auth.product.*;
+import com.agrowmart.entity.Product;
 import com.agrowmart.entity.User;
 import com.agrowmart.service.ProductService;
 import jakarta.validation.Valid;
@@ -139,9 +140,20 @@ public class ProductController {
     public ResponseEntity<ProductResponseDTO> getProductById(@PathVariable Long id) throws Exception {
         return ResponseEntity.ok(productService.getPublicProductById(id));
     }
+    @GetMapping("/search")
+    public ResponseEntity<Page<ProductResponseDTO>> searchProducts(
+            @ModelAttribute @Valid ProductSearchDTO filter) {
 
-    @PostMapping("/search")
-    public ResponseEntity<Page<ProductResponseDTO>> search(@Valid @RequestBody ProductSearchDTO filter) {
-        return ResponseEntity.ok(productService.search(filter));
+        Page<Product> page = productService.search(filter);
+
+        Page<ProductResponseDTO> responsePage = page.map(this::toResponseDto);
+
+        return ResponseEntity.ok(responsePage);
     }
+ // In ProductController
+    private ProductResponseDTO toResponseDto(Product p) {
+        // Use service method if you prefer
+        return productService.toResponseDto(p);
+    }
+   
 }
