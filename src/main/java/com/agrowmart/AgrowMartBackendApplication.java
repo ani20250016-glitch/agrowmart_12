@@ -11,6 +11,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @SpringBootApplication
 @EnableScheduling  // For cron jobs
 public class AgrowMartBackendApplication {
+	
     public static void main(String[] args) {
         SpringApplication.run(AgrowMartBackendApplication.class, args);
         System.out.println("AgrowMart backend started");
