@@ -82,6 +82,8 @@ public class SecurityConfig {
                 .requestMatchers(
                         "/api/admin/auth/**",          
                         "/api/auth/**",
+                        "/api/forgot-password-email",
+                        "api/verify-otp-email-reset",
                         "/api/customer/auth/**",
                         "/api/farmer/**",
                         "/api/social/**",

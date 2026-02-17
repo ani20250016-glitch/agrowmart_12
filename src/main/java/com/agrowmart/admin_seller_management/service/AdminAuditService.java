@@ -19,7 +19,8 @@ public class AdminAuditService {
             String action,
             String reason,
             String previousStatus,
-            String newStatus
+            String newStatus,
+            String ipAddress
     ) {
         repository.save(
                 new AdminAuditLog(
@@ -28,7 +29,8 @@ public class AdminAuditService {
                         action,
                         reason,
                         previousStatus,
-                        newStatus
+                        newStatus,
+                        ipAddress
                 )
         );
     }

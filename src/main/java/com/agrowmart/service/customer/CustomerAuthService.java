@@ -1,303 +1,7 @@
-//// src/main/java/com/agrowmart/service/customer/CustomerAuthService.java
-//
-//package com.agrowmart.service.customer;
-//
-//import com.agrowmart.dto.auth.JwtResponse;
-//import com.agrowmart.dto.auth.customer.*;
-//import com.agrowmart.entity.customer.Customer;
-//import com.agrowmart.enums.OtpPurpose;
-//import com.agrowmart.repository.customer.CustomerRepository;
-//import com.agrowmart.service.CloudinaryService;
-//import com.agrowmart.service.Fast2SmsService;
-//import com.agrowmart.service.JwtService;
-//import com.agrowmart.util.InMemoryOtpStore;
-//import com.agrowmart.util.InMemoryOtpStore.OtpData;
-//import com.agrowmart.util.RateLimiterUtil;
-//import com.agrowmart.util.RedisOtpStore;
-//
-//import jakarta.annotation.PostConstruct;
-//import jakarta.transaction.Transactional;
-//import org.springframework.beans.factory.annotation.Value;
-//import org.springframework.security.crypto.password.PasswordEncoder;
-//import org.springframework.stereotype.Service;
-//import org.springframework.web.multipart.MultipartFile;
-//
-//import java.io.IOException;
-//import java.security.SecureRandom;
-//import java.time.LocalDateTime;
-//import java.util.Optional;
-//import java.util.Set;
-//
-//@Service
-//public class CustomerAuthService {
-//
-//	
-//	
-//	
-//    private final CustomerRepository customerRepository;
-//    private final PasswordEncoder passwordEncoder;
-//    private final JwtService jwtService;
-//    private final CloudinaryService cloudinaryService;
-//    private final Fast2SmsService fast2SmsService;  // NEW
-//    private final RedisOtpStore redisOtpStore;
-//
-//    public CustomerAuthService(CustomerRepository customerRepository,
-//                               PasswordEncoder passwordEncoder,
-//                               JwtService jwtService,
-//                               CloudinaryService cloudinaryService,
-//                               Fast2SmsService fast2SmsService,
-//                               RedisOtpStore redisOtpStore) {
-//        this.customerRepository = customerRepository;
-//        this.passwordEncoder = passwordEncoder;
-//        this.jwtService = jwtService;
-//        this.cloudinaryService = cloudinaryService;
-//        this.fast2SmsService = fast2SmsService;
-//        this.redisOtpStore = redisOtpStore;
-//    }
-//
-//
-//    @Transactional
-//    public Customer register(CustomerRegisterRequest req) throws Exception {
-//        String phone = normalizePhone(req.phone());
-//        String email = req.email() != null ? req.email().trim().toLowerCase() : null;
-//
-//        if (email != null && customerRepository.existsByEmail(email)) {
-//            throw new IllegalArgumentException("Email already registered");
-//        }
-//        if (customerRepository.existsByPhone(phone)) {
-//            throw new IllegalArgumentException("Phone number already registered");
-//        }
-//
-//        Customer customer = new Customer();
-//        customer.setFullName(req.fullName().trim());
-//        customer.setEmail(email);
-//        customer.setPhone(phone);
-//        customer.setPasswordHash(passwordEncoder.encode(req.password()));
-//        customer.setPhoneVerified(false);
-//        customer.setActive(true);
-//
-//        Customer saved = customerRepository.save(customer);
-//
-//        // Auto-send OTP for phone verification
-////        sendOtp(phone, OtpPurpose.PHONE_VERIFY);
-//
-//        return saved;
-//    }
-//    
-//    
-//
-//    public JwtResponse login(CustomerLoginRequest req) {
-//        String input = req.login().trim();
-//        Optional<Customer> customerOpt = customerRepository.findByEmail(input);
-//
-//        if (customerOpt.isEmpty()) {
-//            String phone = normalizePhone(input);
-//            customerOpt = customerRepository.findByPhone(phone);
-//        }
-//
-//        Customer customer = customerOpt.orElseThrow(
-//                () -> new IllegalArgumentException("Invalid credentials"));
-//
-//        if (!passwordEncoder.matches(req.password(), customer.getPasswordHash())) {
-//            throw new IllegalArgumentException("Invalid credentials");
-//        }
-//
-//        String token = jwtService.issueTokenForCustomer(customer);
-//        return new JwtResponse(token, null, LocalDateTime.now().plusDays(7));
-//    }
-//
-//    public CustomerProfileResponse getProfile(Customer customer) {
-//        return new CustomerProfileResponse(
-//                customer.getId(),
-//                customer.getFullName(),
-//                customer.getEmail(),
-//                customer.getPhone(),
-//                customer.getGender(),
-//                customer.getProfileImage(),
-//                customer.isPhoneVerified()
-//        );
-//    }
-//
-//    @Transactional
-//    public String uploadPhoto(MultipartFile file, Customer customer) throws IOException {
-//        if (file == null || file.isEmpty()) {
-//            throw new IllegalArgumentException("Photo file is required");
-//        }
-//        if (!file.getContentType().startsWith("image/")) {
-//            throw new IllegalArgumentException("Only image files are allowed");
-//        }
-//
-//        String photoUrl = cloudinaryService.upload(file);
-//        customer.setProfileImage(photoUrl);
-//        customer.setUpdatedAt(LocalDateTime.now());
-//        customerRepository.save(customer);
-//        return photoUrl;
-//    }
-//
-//    
-//  //--------------------  
-// // UPDATED: Now using Fast2SMS instead of Twilio
-////    @Transactional
-////    public void sendOtp(String phone, OtpPurpose purpose) {
-////        String normalizedPhone = normalizePhone(phone);
-////        
-////     // Rate limiting
-////        String rateKey = "rate:otp:customer:" + normalizedPhone;
-////        if (!RateLimiterUtil.isAllowed(rateKey, MAX_OTP_PER_HOUR, RATE_LIMIT_WINDOW_SECONDS)) {
-////            log.warn("OTP rate limit exceeded for customer phone: {}", normalizedPhone);
-////            throw new Exception("Too many OTP requests. Try again after 1 hour.");
-////        }
-////        String code = String.format("%06d", new SecureRandom().nextInt(999999));
-////
-////        InMemoryOtpStore.saveOtp(normalizedPhone, code, purpose.name(), 300);
-////
-////        String message = "AgroMart OTP: " + code + " (valid 5 min)";
-////
-////        // Send via Fast2SMS (Twilio removed)
-////        fast2SmsService.sendOtp(normalizedPhone, code, purpose.name());
-////    }
-////    
-//    
-////    
-//    
-//    @Transactional
-//    public void sendOtp(String phone, OtpPurpose purpose) throws Exception {
-//        redisOtpStore.sendOtp(phone, purpose);
-//    }
-//    
-//
-//    @Transactional
-//    public void verifyOtp(VerifyOtpRequestDto req) {
-//        String normalizedPhone = normalizePhone(req.phone());
-//        OtpPurpose purpose = OtpPurpose.valueOf(req.purpose());
-//
-//        boolean valid = redisOtpStore.verifyOtp(normalizedPhone, req.code(), purpose);
-//
-//        if (!valid) {
-//            throw new IllegalArgumentException("Invalid or expired OTP");
-//        }
-//        
-//        
-//        if (purpose == OtpPurpose.PHONE_VERIFY) {
-//            Customer customer = customerRepository.findByPhone(normalizedPhone)
-//                    .orElseThrow(() -> new IllegalArgumentException("Customer not found"));
-//            customer.setPhoneVerified(true);
-//            customerRepository.save(customer);
-//        }
-//    }
-//
-//    @Transactional
-//    public void forgotPassword(String phone) throws Exception {
-//        String normalized = normalizePhone(phone);
-//        if (!customerRepository.existsByPhone(normalized)) {
-//            throw new IllegalArgumentException("No account found with this phone number");
-//        }
-//        sendOtp(normalized, OtpPurpose.FORGOT_PASSWORD);
-//    }
-//
-//    @Transactional
-//    public void resetPassword(String phone, String newPassword, String code) {
-//        String normalized = normalizePhone(phone);
-//
-//        VerifyOtpRequestDto verifyReq = new VerifyOtpRequestDto(normalized, code, OtpPurpose.FORGOT_PASSWORD.name());
-//        verifyOtp(verifyReq);
-//
-//        Customer customer = customerRepository.findByPhone(normalized)
-//                .orElseThrow(() -> new IllegalArgumentException("Customer not found"));
-//
-//        if (newPassword == null || newPassword.trim().length() < 6) {
-//            throw new IllegalArgumentException("Password must be at least 6 characters");
-//        }
-//
-//        customer.setPasswordHash(passwordEncoder.encode(newPassword.trim()));
-//        customerRepository.save(customer);
-//    }
-//
-//    private String normalizePhone(String phone) {
-//        if (phone == null || phone.isBlank()) throw new IllegalArgumentException("Phone cannot be empty");
-//        String cleaned = phone.replaceAll("[^0-9]", "");
-//        if (cleaned.startsWith("91") && cleaned.length() > 10) cleaned = cleaned.substring(cleaned.length() - 10);
-//        else if (cleaned.startsWith("0") && cleaned.length() > 10) cleaned = cleaned.substring(1);
-//        if (!cleaned.matches("^[6-9]\\d{9}$")) throw new IllegalArgumentException("Invalid mobile number");
-//        return "+91" + cleaned;
-//    }
-//    
-//    
-//    
-//    
-//  //----------------------------------------
-//    
-//    
-//    @Transactional
-//    public Customer updateProfile(
-//            Customer customer,
-//            String fullName,
-//            String email,
-//            String gender,
-//            MultipartFile profileImageFile,
-//            String newPhone
-//    ) throws IOException {
-//
-//        boolean changed = false;
-//
-//        // 1. Full Name
-//        if (fullName != null && !fullName.trim().isEmpty()) {
-//            customer.setFullName(fullName.trim());
-//            changed = true;
-//        }
-//
-//        // 2. Email (optional - you can add uniqueness check)
-//        if (email != null && !email.trim().isEmpty()) {
-//            String normalizedEmail = email.trim().toLowerCase();
-//            if (!normalizedEmail.equals(customer.getEmail())) {
-//                if (customerRepository.existsByEmail(normalizedEmail)) {
-//                    throw new IllegalArgumentException("Email already in use");
-//                }
-//                customer.setEmail(normalizedEmail);
-//                changed = true;
-//            }
-//        }
-//
-//        // 3. Gender (validate allowed values if you want)
-//        if (gender != null && !gender.trim().isEmpty()) {
-//            String g = gender.trim().toUpperCase();
-//            if (!Set.of("MALE", "FEMALE", "OTHER").contains(g)) {
-//                throw new IllegalArgumentException("Invalid gender value");
-//            }
-//            customer.setGender(g);
-//            changed = true;
-//        }
-//
-//        // 4. Profile Image upload
-//        if (profileImageFile != null && !profileImageFile.isEmpty()) {
-//            if (!profileImageFile.getContentType().startsWith("image/")) {
-//                throw new IllegalArgumentException("Only image files are allowed for profile photo");
-//            }
-//            String photoUrl = cloudinaryService.upload(profileImageFile);
-//            customer.setProfileImage(photoUrl);
-//            changed = true;
-//        }
-//
-//        // 5. Phone change (very sensitive - usually needs OTP verification)
-//        // For security, we recommend NOT allowing direct phone change here
-//        // If you really want to support it, implement OTP flow separately
-//        if (newPhone != null && !newPhone.trim().isEmpty()) {
-//            throw new IllegalArgumentException("Phone number change is not allowed via this endpoint. " +
-//                    "Please use a separate OTP-verified flow.");
-//        }
-//
-//        if (!changed) {
-//            throw new IllegalArgumentException("No fields were provided to update");
-//        }
-//
-//        customer.setUpdatedAt(LocalDateTime.now());
-//        return customerRepository.save(customer);
-//    }
-//}
-
 
 package com.agrowmart.service.customer;
 
+import com.agrowmart.admin_seller_management.service.EmailService;
 import com.agrowmart.dto.auth.JwtResponse;
 import com.agrowmart.dto.auth.customer.*;
 import com.agrowmart.entity.customer.Customer;
@@ -316,20 +20,49 @@ import com.agrowmart.util.RedisOtpStore;
 import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.security.SecureRandom;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class CustomerAuthService {
 
+
+    @Autowired
+    private EmailService emailService;          // ← ADD THIS
+
+	
+	
     private static final Logger log = LoggerFactory.getLogger(CustomerAuthService.class);
 
+ // Simple in-memory OTP store for customers (no Redis, cleared on restart)
+    private static final Map<String, OtpEntry> customerEmailOtpStore = new ConcurrentHashMap<>();
+
+    private static class OtpEntry {
+        final String code;
+        final LocalDateTime expiry;
+
+        OtpEntry(String code) {
+            this.code = code;
+            this.expiry = LocalDateTime.now().plusMinutes(5);
+        }
+
+        boolean isValid(String inputCode) {
+            return LocalDateTime.now().isBefore(expiry) && code.equals(inputCode);
+        }
+    }
+    
+    
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -359,6 +92,12 @@ public class CustomerAuthService {
             throw new BusinessValidationException("Registration request cannot be null");
         }
 
+      //16-02-2026 addded by aakanksha
+        
+        // Validate terms agreement
+           if (req.agreeTerms() == null || !req.agreeTerms()) {
+               throw new BusinessValidationException("You must agree to the terms and conditions to register");
+           }
         String phone = normalizePhone(req.phone());
         String email = req.email() != null ? req.email().trim().toLowerCase() : null;
 
@@ -379,6 +118,8 @@ public class CustomerAuthService {
         customer.setEmail(email);
         customer.setPhone(phone);
         customer.setPasswordHash(passwordEncoder.encode(req.password()));
+        customer.setDateOfBirth(req.dateOfBirth());           // ← added
+        customer.setKycCompleted(req.agreeTerms());
         customer.setPhoneVerified(false);
         customer.setActive(true);
 
@@ -431,7 +172,9 @@ public class CustomerAuthService {
                 customer.getPhone(),
                 customer.getGender(),
                 customer.getProfileImage(),
-                customer.isPhoneVerified()
+                customer.isPhoneVerified(),
+                customer.getDateOfBirth(),
+                customer.isKycCompleted()
         );
     }
 
@@ -552,7 +295,9 @@ public class CustomerAuthService {
             String email,
             String gender,
             MultipartFile profileImageFile,
-            String newPhone
+            String newPhone,
+            LocalDate dateOfBirth,          // ← optional new param
+            Boolean agreeTerms
     ) throws IOException {
 
         log.info("Profile update request - Customer ID: {}", customer.getId());
@@ -644,5 +389,102 @@ public class CustomerAuthService {
         }
 
         return "+91" + cleaned;
+    }
+    
+    
+   //-- email
+    
+ // Send OTP to customer email (forgot password)
+    @Transactional
+    public void forgotPasswordByEmail(String email) {
+        String normalized = email.trim().toLowerCase();
+
+        // Optional: check existence (don't reveal for security)
+        customerRepository.findByEmail(normalized).orElse(null);
+
+        // Generate OTP
+        String code = String.format("%06d", new SecureRandom().nextInt(999999));
+
+        // Store in memory
+        customerEmailOtpStore.put(normalized, new OtpEntry(code));
+
+        // Send email using your EmailService
+        String subject = "AgrowMart - Password Reset OTP";
+        String body = String.format("""
+            Hello,
+
+            Your OTP to reset your password is: %s
+
+            This OTP is valid for 5 minutes only.
+            Please do not share this code with anyone.
+
+            If you did not request this, ignore this email.
+
+            Regards,
+            AgrowMart Team
+            """, code);
+
+        try {
+            emailService.sendSimpleEmail(normalized, subject, body);
+            log.info("Customer email OTP sent to: {}", normalized);
+        } catch (Exception e) {
+            log.error("Failed to send customer email OTP to {}: {}", normalized, e.getMessage(), e);
+            throw new RuntimeException("Failed to send OTP email");
+        }
+    }
+
+    // Verify OTP and reset password (email flow for customers)
+    @Transactional
+    public void resetPasswordByEmailOtp(String email, String code, String newPassword) {
+        String normalized = email.trim().toLowerCase();
+
+        OtpEntry entry = customerEmailOtpStore.get(normalized);
+        if (entry == null || !entry.isValid(code)) {
+            throw new InvalidOtpException("Invalid or expired OTP");
+        }
+
+        // Clear OTP after success
+        customerEmailOtpStore.remove(normalized);
+
+        Customer customer = customerRepository.findByEmail(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("No customer found with this email"));
+
+        if (newPassword == null || newPassword.trim().length() < 6) {
+            throw new BusinessValidationException("New password must be at least 6 characters");
+        }
+
+        customer.setPasswordHash(passwordEncoder.encode(newPassword.trim()));
+        customerRepository.save(customer);
+
+        log.info("Customer password reset successful via email OTP: {}", normalized);
+    }
+    
+  //----------- change password
+ // In CustomerAuthService.java
+
+    @Transactional
+    public void changePassword(ChangePasswordRequest request, Customer customer) {
+        if (customer == null) {
+            log.warn("Change password attempted by unauthenticated user");
+            throw new AuthenticationFailedException("You must be logged in to change password");
+        }
+
+        // 1. Verify old password
+        if (!passwordEncoder.matches(request.oldPassword(), customer.getPasswordHash())) {
+            log.warn("Change password failed - incorrect old password - Customer ID: {}", customer.getId());
+            throw new BusinessValidationException("Current password is incorrect");
+        }
+
+        // 2. Check new password matches confirm password
+        if (!request.passwordsMatch()) {
+            log.warn("Change password failed - passwords do not match - Customer ID: {}", customer.getId());
+            throw new BusinessValidationException("New password and confirm password do not match");
+        }
+
+        // 3. Update password
+        customer.setPasswordHash(passwordEncoder.encode(request.newPassword().trim()));
+        customerRepository.save(customer);
+
+        log.info("Password changed successfully - Customer ID: {}", customer.getId());
     }
 }

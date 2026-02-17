@@ -5,6 +5,9 @@ import com.agrowmart.dto.auth.customer.*;
 import com.agrowmart.entity.customer.Customer;
 import com.agrowmart.enums.OtpPurpose;
 import com.agrowmart.exception.*;
+import com.agrowmart.exception.AuthExceptions.AuthenticationFailedException;
+import com.agrowmart.exception.AuthExceptions.BusinessValidationException;
+import com.agrowmart.exception.AuthExceptions.InvalidOtpException;
 import com.agrowmart.service.customer.CustomerAuthService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -17,6 +20,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.Map;
 import java.util.TooManyListenersException;
 
 @RestController
@@ -132,6 +138,43 @@ public class CustomerAuthController {
     // ──────────────────────────────────────────────
     // 9. Update Profile (PATCH - partial updates + photo)
     // ──────────────────────────────────────────────
+//    @PatchMapping(value = "/update-profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+//    public ResponseEntity<CustomerProfileResponse> updateProfile(
+//            @AuthenticationPrincipal Customer customer,
+//            @RequestPart(value = "fullName", required = false) String fullName,
+//            @RequestPart(value = "email", required = false) String email,
+//            @RequestPart(value = "gender", required = false) String gender,
+//            @RequestPart(value = "profileImage", required = false) MultipartFile profileImageFile,
+//            @RequestPart(value = "phone", required = false) String newPhone) throws IOException {
+//
+//        if (customer == null) {
+//            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+//        }
+//
+//        // Phone change is blocked here for security (needs separate OTP flow)
+//        if (newPhone != null && !newPhone.trim().isEmpty()) {
+//            return ResponseEntity.badRequest().body(null); // or throw exception
+//        }
+//
+//        Customer updated = customerAuthService.updateProfile(
+//                customer, fullName, email, gender, profileImageFile, newPhone);
+//
+//        CustomerProfileResponse response = new CustomerProfileResponse(
+//                updated.getId(),
+//                updated.getFullName(),
+//                updated.getEmail(),
+//                updated.getPhone(),
+//                updated.getGender(),
+//                updated.getProfileImage(),
+//                updated.isPhoneVerified()
+//        );
+//
+//        return ResponseEntity.ok(response);
+//    }
+//    
+//    
+    
+    
     @PatchMapping(value = "/update-profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<CustomerProfileResponse> updateProfile(
             @AuthenticationPrincipal Customer customer,
@@ -139,10 +182,24 @@ public class CustomerAuthController {
             @RequestPart(value = "email", required = false) String email,
             @RequestPart(value = "gender", required = false) String gender,
             @RequestPart(value = "profileImage", required = false) MultipartFile profileImageFile,
-            @RequestPart(value = "phone", required = false) String newPhone) throws IOException {
+            @RequestPart(value = "phone", required = false) String newPhone,
+    @RequestPart(value = "dateOfBirth", required = false) String dateOfBirthStr,  // ← receive as String, parse later
+    @RequestPart(value = "agreeTerms", required = false) Boolean agreeTerms) throws IOException {
 
         if (customer == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        
+     // Parse dateOfBirth safely (frontend sends as string, e.g. "1995-05-20")
+        LocalDate dateOfBirth = null;
+        if (dateOfBirthStr != null && !dateOfBirthStr.trim().isEmpty()) {
+            try {
+                dateOfBirth = LocalDate.parse(dateOfBirthStr.trim());
+            } catch (DateTimeParseException e) {
+                return ResponseEntity.badRequest()
+                        .body(new CustomerProfileResponse(null, null, null, null, null, null, false, null, false));
+                // or throw exception: throw new IllegalArgumentException("Invalid date format. Use YYYY-MM-DD");
+            }
         }
 
         // Phone change is blocked here for security (needs separate OTP flow)
@@ -151,7 +208,8 @@ public class CustomerAuthController {
         }
 
         Customer updated = customerAuthService.updateProfile(
-                customer, fullName, email, gender, profileImageFile, newPhone);
+                customer, fullName, email, gender, profileImageFile, newPhone,dateOfBirth,
+                agreeTerms != null ? agreeTerms : null);
 
         CustomerProfileResponse response = new CustomerProfileResponse(
                 updated.getId(),
@@ -160,9 +218,82 @@ public class CustomerAuthController {
                 updated.getPhone(),
                 updated.getGender(),
                 updated.getProfileImage(),
-                updated.isPhoneVerified()
+                updated.isPhoneVerified(),
+                updated.getDateOfBirth(),
+                updated.isKycCompleted()
         );
 
         return ResponseEntity.ok(response);
     }
+    
+ //----------------email
+    
+ // Forgot Password - Email (separate from phone)
+    @PostMapping("/forgot-password-email")
+    public ResponseEntity<String> forgotPasswordByEmail(
+            @Valid @RequestBody EmailForgotPasswordRequestDto req) {
+
+        try {
+            customerAuthService.forgotPasswordByEmail(req.email());
+            return ResponseEntity.ok("Password reset OTP sent to your email");
+        } catch (Exception e) {
+            log.error("Customer email forgot password failed", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Failed to send OTP. Please try again later.");
+        }
+    }
+
+    // Reset Password - Email OTP (separate from phone)
+    @PostMapping("/reset-password-email")
+    public ResponseEntity<String> resetPasswordByEmailOtp(
+            @Valid @RequestBody EmailResetPasswordRequestDto req) {
+
+        try {
+            customerAuthService.resetPasswordByEmailOtp(
+                    req.email(),
+                    req.code(),
+                    req.newPassword()
+            );
+            return ResponseEntity.ok("Password reset successfully");
+        } catch (InvalidOtpException | ResourceNotFoundException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (BusinessValidationException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (Exception e) {
+            log.error("Customer email password reset failed", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Something went wrong. Please try again.");
+        }
+    }
+    
+    
+    
+    
+    //------- change password
+ // Change Password (authenticated customer only)
+    @PutMapping("/change-password")
+    public ResponseEntity<?> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal Customer customer) {
+
+        if (customer == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("You must be logged in to change password");
+        }
+
+        try {
+            customerAuthService.changePassword(request, customer);
+            return ResponseEntity.ok(Map.of(
+                    "message", "Password changed successfully",
+                    "status", "success"
+            ));
+        } catch (AuthenticationFailedException | BusinessValidationException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (Exception e) {
+            log.error("Password change failed for customer ID: {}", customer.getId(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Something went wrong. Please try again later.");
+        }
+    }
+    
 }

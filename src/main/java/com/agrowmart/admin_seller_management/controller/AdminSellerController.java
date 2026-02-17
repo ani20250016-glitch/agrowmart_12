@@ -8,6 +8,7 @@ import com.agrowmart.admin_seller_management.enums.AccountStatus;
 import com.agrowmart.admin_seller_management.enums.RejectReason;
 import com.agrowmart.admin_seller_management.repository.AdminAuditLogRepository;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
@@ -56,13 +57,25 @@ public class AdminSellerController {
         );
     }
 
+//    @PutMapping("/{id}/approve")
+//    public ResponseEntity<ApiResponseDTO<?>> approve(
+//    		@PathVariable("id") Long id,HttpServletRequest request) {
+//
+////        verificationService.approveVendor(id);
+//    	// 21 Jan 
+//    	sellerService.approveVendor(id);
+//
+//        return ResponseEntity.ok(
+//                new ApiResponseDTO<>(true, "Vendor approved successfully")
+//        );
+//    }
     @PutMapping("/{id}/approve")
     public ResponseEntity<ApiResponseDTO<?>> approve(
-    		@PathVariable("id") Long id) {
+            @PathVariable("id") Long id,
+            HttpServletRequest request) {  // ← added
 
-//        verificationService.approveVendor(id);
-    	// 21 Jan 
-    	sellerService.approveVendor(id);
+        String ipAddress = request.getRemoteAddr();
+        sellerService.approveVendor(id, ipAddress);  // ← fixed: added ipAddress
 
         return ResponseEntity.ok(
                 new ApiResponseDTO<>(true, "Vendor approved successfully")
@@ -98,70 +111,134 @@ public class AdminSellerController {
 //                new ApiResponseDTO<>(true, "Vendor rejected successfully")
 //        );
 //    }
+//    @PutMapping("/{id}/reject")
+//    public ResponseEntity<ApiResponseDTO<?>> reject(
+//    		@PathVariable("id") Long id,
+//            @Valid @RequestBody DocumentVerificationRequestDTO requestDto,HttpServletRequest request) {
+//
+//        String reason;
+//        if (((DocumentVerificationRequestDTO) request).getRejectReason() == RejectReason.OTHER) {
+//            reason = ((DocumentVerificationRequestDTO) request).getCustomReason();
+//        } else {
+//            reason = ((DocumentVerificationRequestDTO) request).getRejectReason().name();
+//        }
+//
+//        sellerService.rejectVendor(id, request,ipAddress);
+//
+//        return ResponseEntity.ok(
+//                new ApiResponseDTO<>(true, "Vendor rejected successfully")
+//        );
+//    }
     @PutMapping("/{id}/reject")
     public ResponseEntity<ApiResponseDTO<?>> reject(
-    		@PathVariable("id") Long id,
-            @Valid @RequestBody DocumentVerificationRequestDTO request) {
+            @PathVariable("id") Long id,
+            @Valid @RequestBody DocumentVerificationRequestDTO requestDto,
+            HttpServletRequest httpRequest) {
 
-        String reason;
-        if (request.getRejectReason() == RejectReason.OTHER) {
-            reason = request.getCustomReason();
-        } else {
-            reason = request.getRejectReason().name();
-        }
+        String ipAddress = getClientIp(httpRequest);
 
-        sellerService.rejectVendor(id, request);
+        // Let the SERVICE handle reason + selective rejection
+        sellerService.rejectVendor(id, requestDto, ipAddress);
 
         return ResponseEntity.ok(
                 new ApiResponseDTO<>(true, "Vendor rejected successfully")
         );
     }
-
-
-
-
+    
+    private String getClientIp(HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
+            // Multiple IPs possible → take the first real client IP
+            return ip.split(",")[0].trim();
+        }
+        ip = request.getHeader("X-Real-IP");
+        if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
+            return ip;
+        }
+        ip = request.getHeader("Proxy-Client-IP");
+        if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
+            return ip;
+        }
+        return request.getRemoteAddr();
+    }
+    
+//    @PutMapping("/{id}/block")
+//    public ResponseEntity<ApiResponseDTO<?>> block(
+//    		@PathVariable("id") Long id) {
+//
+//        sellerService.blockVendor(id);
+//        return ResponseEntity.ok(
+//                new ApiResponseDTO<>(true, "Vendor blocked")
+//        );
+//    }
     @PutMapping("/{id}/block")
     public ResponseEntity<ApiResponseDTO<?>> block(
-    		@PathVariable("id") Long id) {
+            @PathVariable("id") Long id,
+            HttpServletRequest request) {  // ← added
 
-        sellerService.blockVendor(id);
+        String ipAddress = request.getRemoteAddr();
+        sellerService.blockVendor(id, ipAddress);  // ← fixed: added ipAddress
+
         return ResponseEntity.ok(
                 new ApiResponseDTO<>(true, "Vendor blocked")
         );
     }
 
+//    @PutMapping("/{id}/unblock")
+//    public ResponseEntity<ApiResponseDTO<?>> unblock(
+//    		@PathVariable("id") Long id){
+//
+//        sellerService.unblockVendor(id);
+//        return ResponseEntity.ok(
+//                new ApiResponseDTO<>(true, "Vendor unblocked")
+//        );
+//    }
     @PutMapping("/{id}/unblock")
     public ResponseEntity<ApiResponseDTO<?>> unblock(
-    		@PathVariable("id") Long id){
+            @PathVariable("id") Long id,
+            HttpServletRequest request) {  // ← added
 
-        sellerService.unblockVendor(id);
+        String ipAddress = request.getRemoteAddr();
+        sellerService.unblockVendor(id, ipAddress);  // ← fixed: added ipAddress
+
         return ResponseEntity.ok(
                 new ApiResponseDTO<>(true, "Vendor unblocked")
         );
     }
     
+//    @DeleteMapping("/{id}/delete")
+//    public ResponseEntity<ApiResponseDTO<?>> adminDeleteVendor(
+//    		@PathVariable("id") Long id) {
+//
+//        sellerService.adminSoftDeleteVendor(id);
+//
+//        return ResponseEntity.ok(
+//                new ApiResponseDTO<>(true, "Vendor profile deactivated by admin")
+//        );
+//    }
+
+//    @PostMapping("/{id}/restore")
+//    public ResponseEntity<ApiResponseDTO<?>> adminRestoreVendor(
+//    		@PathVariable("id") Long id){
+//
+//        sellerService.adminRestoreVendor(id);
+//
+//        return ResponseEntity.ok(
+//                new ApiResponseDTO<>(true, "Vendor profile restored successfully")
+//        );
+//    }
     @DeleteMapping("/{id}/delete")
     public ResponseEntity<ApiResponseDTO<?>> adminDeleteVendor(
-    		@PathVariable("id") Long id) {
+            @PathVariable("id") Long id,
+            HttpServletRequest request) {  // ← added
 
-        sellerService.adminSoftDeleteVendor(id);
+        String ipAddress = request.getRemoteAddr();
+        sellerService.adminSoftDeleteVendor(id, ipAddress);  // ← fixed: added ipAddress
 
         return ResponseEntity.ok(
                 new ApiResponseDTO<>(true, "Vendor profile deactivated by admin")
         );
     }
-
-    @PostMapping("/{id}/restore")
-    public ResponseEntity<ApiResponseDTO<?>> adminRestoreVendor(
-    		@PathVariable("id") Long id){
-
-        sellerService.adminRestoreVendor(id);
-
-        return ResponseEntity.ok(
-                new ApiResponseDTO<>(true, "Vendor profile restored successfully")
-        );
-    }
-
     /**
      * 🔁 Restore List Page
      */
@@ -185,6 +262,19 @@ public class AdminSellerController {
                         "Audit logs fetched",
                         adminAuditLogRepository.findByVendorIdOrderByCreatedAtDesc(id)
                 )
+        );
+    }
+    
+    @GetMapping("/audit-logs")
+    public ResponseEntity<ApiResponseDTO<?>> getAllAuditLogs(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String searchUser,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String ipAddress) {
+        return ResponseEntity.ok(
+                sellerService.getAllAuditLogs(page, size, searchUser, action, role, ipAddress)
         );
     }
 

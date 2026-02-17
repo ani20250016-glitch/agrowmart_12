@@ -5,6 +5,7 @@ import com.agrowmart.dto.auth.*;
 import com.agrowmart.dto.auth.shop.ShopRequest;
 import com.agrowmart.entity.Shop;
 import com.agrowmart.entity.User;
+import com.agrowmart.enums.OtpPurpose;
 import com.agrowmart.exception.AuthExceptions.AuthenticationFailedException;
 import com.agrowmart.exception.AuthExceptions.BusinessValidationException;
 import com.agrowmart.service.AuthService;
@@ -579,5 +580,55 @@ public class AuthController {
            }
     
     
+           
+           
+           
+   //---------------
+        // In AuthController.java
+
+        // 1. Request OTP for email forgot password
+        @PostMapping("/forgot-password-email")
+        public ResponseEntity<String> forgotPasswordByEmail(
+                @RequestBody Map<String, String> body) throws Exception {
+
+            String email = body.get("email");
+            if (email == null || !email.contains("@") || email.trim().isEmpty()) {
+                return ResponseEntity.badRequest().body("Valid email is required");
+            }
+
+            authService.initiateEmailForgotPassword(email.trim());
+
+            // Security best practice: always say "sent" even if email doesn't exist
+            return ResponseEntity.ok("OTP sent to your email address");
+        }
+
+        // 2. Verify OTP and reset password (email flow)
+        @PostMapping("/verify-otp-email-reset")
+        public ResponseEntity<?> resetPasswordWithEmailOtp(
+                @RequestBody Map<String, String> body) {
+
+            String email = body.get("email");
+            String code = body.get("code");
+            String newPassword = body.get("newPassword");
+
+            if (email == null || !email.contains("@") ||
+                code == null || newPassword == null) {
+                return ResponseEntity.badRequest().body("email, code, and newPassword are required");
+            }
+
+            try {
+                authService.resetPasswordViaEmailOtp(email, code, newPassword);
+                return ResponseEntity.ok(Map.of(
+                    "message", "Password reset successful",
+                    "status", "success"
+                ));
+            } catch (BusinessValidationException | AuthenticationFailedException e) {
+                return ResponseEntity.badRequest().body(e.getMessage());
+            } catch (Exception e) {
+                log.error("Email password reset failed", e);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body("Something went wrong. Please try again.");
+            }
+        }
     
 }

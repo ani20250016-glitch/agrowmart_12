@@ -1,110 +1,138 @@
-// src/main/java/com/agrowmart/entity/customer/CustomerAddress.java
 package com.agrowmart.entity.customer;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "customer_addresses")
+@Table(name = "customer_address")
 public class CustomerAddress {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "customer_id", nullable = false)
-    private Customer customer;
-
-    @Column(name = "society_name", length = 100)
-    private String societyName;
-
-    @Column(name = "house_no", length = 50)
-    private String houseNo;
-
-    @Column(name = "building_name", length = 100)
-    private String buildingName;
-
-    @Column(name = "landmark", length = 100)
-    private String landmark;
-
-    @Column(name = "area", length = 100)
-    private String area;
-
-    @Column(name = "pincode", length = 10, nullable = false)
-    private String pincode;
-
-    private Double latitude;
-    private Double longitude;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "address_type")
-    private AddressType addressType = AddressType.HOME;
-
-    @Column(name = "is_default")
-    private boolean defaultAddress = false;
-
-    @Column(name = "created_at")
-    private LocalDateTime createdAt = LocalDateTime.now();
 
     public enum AddressType {
         HOME, WORK, OTHER
     }
 
-    // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    public Customer getCustomer() { return customer; }
-    public void setCustomer(Customer customer) { this.customer = customer; }
+    @ManyToOne
+    @JoinColumn(name = "customer_id")
+    private Customer customer;
 
-    public String getSocietyName() { return societyName; }
-    public void setSocietyName(String societyName) { this.societyName = societyName; }
+    // 🔥 Merged Fields
+    private String addressLine;   // Flat | House | Building
 
-    public String getHouseNo() { return houseNo; }
-    public void setHouseNo(String houseNo) { this.houseNo = houseNo; }
+    private String areaDetails;   // Area | Sector | Locality
 
-    public String getBuildingName() { return buildingName; }
-    public void setBuildingName(String buildingName) { this.buildingName = buildingName; }
-
-    public String getLandmark() { return landmark; }
-    public void setLandmark(String landmark) { this.landmark = landmark; }
-
-    public String getArea() { return area; }
-    public void setArea(String area) { this.area = area; }
-
-    public String getPincode() { return pincode; }
-    public void setPincode(String pincode) { this.pincode = pincode; }
-
-    public Double getLatitude() { return latitude; }
-    public void setLatitude(Double latitude) { this.latitude = latitude; }
-
-    public Double getLongitude() { return longitude; }
-    public void setLongitude(Double longitude) { this.longitude = longitude; }
-
-    public AddressType getAddressType() { return addressType; }
-    public void setAddressType(AddressType addressType) { this.addressType = addressType; }
-
-    public boolean isDefaultAddress() { return defaultAddress; }
-    public void setDefaultAddress(boolean defaultAddress) { this.defaultAddress = defaultAddress; }
-
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    
-    
-    
-    //------
-    @Column(name = "state", length = 100, nullable = false)
+    private String landmark;
+    private String pincode;
+    private String townCity;
     private String state;
 
+    private Double latitude;
+    private Double longitude;
 
+    @Enumerated(EnumType.STRING)
+    private AddressType addressType;
 
+    private boolean defaultAddress;
+
+    // 🔥 ONLY for OTHER
+    private String fullName;
+    private String phoneNumber;
+    private String email;
+	public Long getId() {
+		return id;
+	}
+	public void setId(Long id) {
+		this.id = id;
+	}
+	public Customer getCustomer() {
+		return customer;
+	}
+	public void setCustomer(Customer customer) {
+		this.customer = customer;
+	}
+	public String getAddressLine() {
+		return addressLine;
+	}
+	public void setAddressLine(String addressLine) {
+		this.addressLine = addressLine;
+	}
+	public String getAreaDetails() {
+		return areaDetails;
+	}
+	public void setAreaDetails(String areaDetails) {
+		this.areaDetails = areaDetails;
+	}
+	public String getLandmark() {
+		return landmark;
+	}
+	public void setLandmark(String landmark) {
+		this.landmark = landmark;
+	}
+	public String getPincode() {
+		return pincode;
+	}
+	public void setPincode(String pincode) {
+		this.pincode = pincode;
+	}
+	public String getTownCity() {
+		return townCity;
+	}
+	public void setTownCity(String townCity) {
+		this.townCity = townCity;
+	}
 	public String getState() {
 		return state;
 	}
 	public void setState(String state) {
 		this.state = state;
 	}
-	public void setCreatedAt(LocalDateTime createdAt) {
-		this.createdAt = createdAt;
+	public Double getLatitude() {
+		return latitude;
 	}
+	public void setLatitude(Double latitude) {
+		this.latitude = latitude;
+	}
+	public Double getLongitude() {
+		return longitude;
+	}
+	public void setLongitude(Double longitude) {
+		this.longitude = longitude;
+	}
+	public AddressType getAddressType() {
+		return addressType;
+	}
+	public void setAddressType(AddressType addressType) {
+		this.addressType = addressType;
+	}
+	public boolean isDefaultAddress() {
+		return defaultAddress;
+	}
+	public void setDefaultAddress(boolean defaultAddress) {
+		this.defaultAddress = defaultAddress;
+	}
+	public String getFullName() {
+		return fullName;
+	}
+	public void setFullName(String fullName) {
+		this.fullName = fullName;
+	}
+	public String getPhoneNumber() {
+		return phoneNumber;
+	}
+	public void setPhoneNumber(String phoneNumber) {
+		this.phoneNumber = phoneNumber;
+	}
+	public String getEmail() {
+		return email;
+	}
+	public void setEmail(String email) {
+		this.email = email;
+	}
+
+    // Getters & Setters
+    
+    
+    // (Generate using Lombok or IDE)
 }

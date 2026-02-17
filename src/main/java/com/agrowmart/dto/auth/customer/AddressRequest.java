@@ -1,17 +1,21 @@
 package com.agrowmart.dto.auth.customer;
 
-//AddressRequest.java
 public record AddressRequest(
- String societyName,
- String houseNo,
- String buildingName,
- String landmark,
- String area,
- String pincode,
-  String state,
- 
- Double latitude,
- Double longitude,
- String addressType, // HOME, WORK, OTHER
- Boolean isDefault
+
+        String addressLine,
+        String areaDetails,
+        String landmark,
+        String pincode,
+        String townCity,
+        String state,
+
+        Double latitude,
+        Double longitude,
+
+        String addressType,
+        Boolean isDefault,
+
+        String fullName,
+        String phoneNumber,
+        String email
 ) {}

@@ -979,21 +979,19 @@ public class OrderServiceImpl implements OrderService {
         if (order.getDeliveryAddress() != null) {
             CustomerAddress addr = order.getDeliveryAddress();
             addressDto = new OrderAddressDTO(
-                    addr.getId(),
-                    addr.getSocietyName(),
-                    addr.getHouseNo(),
-                    addr.getBuildingName(),
-                    addr.getLandmark(),
-                    addr.getArea(),
-                    addr.getPincode(),
-                    addr.getState(),
-                    addr.getLatitude(),
-                    addr.getLongitude(),
-                    addr.getAddressType() != null ? addr.getAddressType().name() : null,
-                    addr.isDefaultAddress()
-            );
+            	    addr.getId(),
+            	    addr.getAddressLine(),
+            	    addr.getAreaDetails(),
+            	    addr.getLandmark(),
+            	    addr.getPincode(),
+            	    addr.getTownCity(),
+            	    addr.getState(),
+            	    addr.getLatitude(),
+            	    addr.getLongitude(),
+            	    addr.getAddressType() != null ? addr.getAddressType().name() : null,
+            	    addr.isDefaultAddress()
+            	);
         }
-
         return new OrderResponseDTO(
                 order.getId(),
                 order.getCustomer() != null ? order.getCustomer().getId() : null,      // ← Only ID

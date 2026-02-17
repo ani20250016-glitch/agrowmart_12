@@ -57,6 +57,8 @@ public class WebsiteContentServiceImpl implements WebsiteContentService {
     public List<WebsiteContent> getByTypeAndStatus(ContentType type, String status) {
         return repository.findByTypeAndStatus(type, status);
     }
+    
+    
 
     @Override
     public void delete(Long id) {
@@ -73,4 +75,20 @@ public class WebsiteContentServiceImpl implements WebsiteContentService {
         content.setViews(content.getViews() + 1);
         repository.save(content);
     }
+    
+    @Override
+    public List<WebsiteContent> getActiveBannersForVendor() {
+        // Repository madhun active content find kara
+        return repository.findActiveContentForVendor(ContentType.BANNER, LocalDate.now());
+    }
+//
+//	@Override
+//	public List<WebsiteContent> getActiveBannersForVendor1() {
+//		// TODO Auto-generated method stub
+//		return null;
+//	}
+//    
+    
+    
+    
 }

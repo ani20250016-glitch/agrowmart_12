@@ -2,8 +2,10 @@
 
 package com.agrowmart.service;
 import com.agrowmart.admin_seller_management.enums.AccountStatus;
+import com.agrowmart.controller.AuthController;
 import com.agrowmart.dto.auth.*;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.agrowmart.dto.auth.customer.CustomerRegisterRequest;
 import com.agrowmart.dto.auth.farmer.FarmerProfileRequest;
 import com.agrowmart.dto.auth.farmer.FarmerRegisterRequest;
@@ -36,8 +38,32 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class AuthService {
+	
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+
+    
+ // Simple in-memory OTP store (cleared on app restart)
+    private static final Map<String, OtpEntry> emailOtpStore = new ConcurrentHashMap<>();
+
+    private static class OtpEntry {
+        final String code;
+        final LocalDateTime expiry;
+
+        OtpEntry(String code) {
+            this.code = code;
+            this.expiry = LocalDateTime.now().plusMinutes(5);
+        }
+
+        boolean isValid(String inputCode) {
+            return LocalDateTime.now().isBefore(expiry) && code.equals(inputCode);
+        }
+    }
+    
+    
     private final UserRepository userRepo;
     private final RoleRepository roleRepo;
     private final PasswordEncoder encoder;
@@ -665,5 +691,44 @@ if (!encoder.matches(req.password(), user.getPasswordHash())) {
    }
 
     
+   
+   
+ //-------------
+   
+// In AuthService.java
+
+@Transactional
+public void initiateEmailForgotPassword(String email) throws Exception {
+    String normalizedEmail = email.trim().toLowerCase();
+
+    // Optional: you can check existence, but for security it's better not to reveal
+    // User exists = userRepo.findByEmail(normalizedEmail).orElse(null);
+    // if (exists == null) return; // or throw if you want strict check
+
+    redisOtpStore.sendOtp(normalizedEmail, OtpPurpose.FORGOT_PASSWORD);
+    log.info("Email forgot password OTP requested for: {}", normalizedEmail);
+}
+
+@Transactional
+public void resetPasswordViaEmailOtp(String email, String otpCode, String newPassword) {
+    String normalizedEmail = email.trim().toLowerCase();
+
+    boolean valid = redisOtpStore.verifyOtp(normalizedEmail, otpCode, OtpPurpose.FORGOT_PASSWORD);
+    if (!valid) {
+        throw new BusinessValidationException("Invalid or expired OTP");
+    }
+
+    User user = userRepo.findByEmail(normalizedEmail)
+            .orElseThrow(() -> new AuthenticationFailedException("No account found with this email"));
+
+    if (newPassword == null || newPassword.trim().length() < 6) {
+        throw new BusinessValidationException("New password must be at least 6 characters");
+    }
+
+    user.setPasswordHash(encoder.encode(newPassword.trim()));
+    userRepo.save(user);
+
+    log.info("Password reset successful via email OTP for: {}" + normalizedEmail);
+}
 
 }

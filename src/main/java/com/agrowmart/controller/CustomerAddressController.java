@@ -1,4 +1,3 @@
-// src/main/java/com/agrowmart/controller/CustomerAddressController.java
 package com.agrowmart.controller;
 
 import com.agrowmart.dto.auth.customer.AddressRequest;
@@ -23,58 +22,93 @@ public class CustomerAddressController {
         this.addressService = addressService;
     }
 
+    // =====================================================
+    // ADD ADDRESS
+    // =====================================================
     @PostMapping
-    public ResponseEntity<AddressResponse> add(  // ← Change return type
+    public ResponseEntity<AddressResponse> add(
             @Valid @RequestBody AddressRequest req,
             @AuthenticationPrincipal Customer customer) {
+
         CustomerAddress saved = addressService.addAddress(customer, req);
-        return ResponseEntity.ok(mapToResponse(saved));  // ← Use DTO
+        return ResponseEntity.ok(mapToResponse(saved));
     }
-    private AddressResponse mapToResponse(CustomerAddress addr) {
-        return new AddressResponse(
-            addr.getId(),
-            addr.getSocietyName(),
-            addr.getHouseNo(),
-            addr.getBuildingName(),
-            addr.getLandmark(),
-            addr.getArea(),
-            addr.getPincode(),
-            addr.getState(),
-            addr.getLatitude(),
-            addr.getLongitude(),
-            addr.getAddressType() != null ? addr.getAddressType().name() : null,
-            addr.isDefaultAddress()
-        );
-    }
+
+    // =====================================================
+    // GET ALL ADDRESSES
+    // =====================================================
     @GetMapping
-    public ResponseEntity<List<AddressResponse>> list(@AuthenticationPrincipal Customer customer) {
+    public ResponseEntity<List<AddressResponse>> list(
+            @AuthenticationPrincipal Customer customer) {
+
         return ResponseEntity.ok(addressService.getAllAddresses(customer));
     }
 
+    // =====================================================
+    // UPDATE ADDRESS
+    // =====================================================
     @PutMapping("/{id}")
-    public ResponseEntity<CustomerAddress> update(@PathVariable Long id,
-                                                  @Valid @RequestBody AddressRequest req,
-                                                  @AuthenticationPrincipal Customer customer) {
-        return ResponseEntity.ok(addressService.updateAddress(customer, id, req));
+    public ResponseEntity<AddressResponse> update(
+            @PathVariable Long id,
+            @Valid @RequestBody AddressRequest req,
+            @AuthenticationPrincipal Customer customer) {
+
+        CustomerAddress updated = addressService.updateAddress(customer, id, req);
+        return ResponseEntity.ok(mapToResponse(updated));
     }
 
+    // =====================================================
+    // DELETE ADDRESS
+    // =====================================================
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id,
-                                       @AuthenticationPrincipal Customer customer) {
+    public ResponseEntity<Void> delete(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Customer customer) {
+
         addressService.deleteAddress(customer, id);
         return ResponseEntity.ok().build();
     }
 
-    
+    // =====================================================
+    // SET DEFAULT ADDRESS
+    // =====================================================
     @PostMapping("/{id}/default")
     public ResponseEntity<List<AddressResponse>> setDefault(
             @PathVariable Long id,
             @AuthenticationPrincipal Customer customer) {
+
         addressService.setDefaultAddress(customer, id);
-        
-        // Return all addresses with updated default status
-        List<AddressResponse> updatedAddresses = addressService.getAllAddresses(customer);
-        
-        return ResponseEntity.ok(updatedAddresses);
+        return ResponseEntity.ok(addressService.getAllAddresses(customer));
+    }
+    
+    
+
+    // =====================================================
+    // MAPPER
+    // =====================================================
+    private AddressResponse mapToResponse(CustomerAddress addr) {
+
+        return new AddressResponse(
+                addr.getId(),
+
+                // 🔥 MERGED FIELDS
+                addr.getAddressLine(),
+                addr.getAreaDetails(),
+
+                // 🔥 SEPARATE FIELDS
+                addr.getLandmark(),
+                addr.getPincode(),
+                addr.getTownCity(),
+                addr.getState(),
+                addr.getLatitude(),
+                addr.getLongitude(),
+                addr.getAddressType() != null ? addr.getAddressType().name() : null,
+                addr.isDefaultAddress(),
+
+                // 🔥 OTHER TYPE CONTACT
+                addr.getFullName(),
+                addr.getPhoneNumber(),
+                addr.getEmail()
+        );
     }
 }

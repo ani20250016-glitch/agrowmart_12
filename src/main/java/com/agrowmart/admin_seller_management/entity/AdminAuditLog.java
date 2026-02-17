@@ -88,6 +88,9 @@ public class AdminAuditLog {
     private String newStatus;
 
     private LocalDateTime createdAt;
+    
+    @Column
+    private String ipAddress;
 
     // ===== constructor =====
     public AdminAuditLog() {}
@@ -98,7 +101,8 @@ public class AdminAuditLog {
             String action,
             String reason,
             String previousStatus,
-            String newStatus
+            String newStatus,
+            String ipAddress
     ) {
         this.adminId = adminId;
         this.vendorId = vendorId;
@@ -107,7 +111,16 @@ public class AdminAuditLog {
         this.previousStatus = previousStatus;
         this.newStatus = newStatus;
         this.createdAt = LocalDateTime.now();
+        this.ipAddress = ipAddress;
     }
+
+	public String getIpAddress() {
+		return ipAddress;
+	}
+
+	public void setIpAddress(String ipAddress) {
+		this.ipAddress = ipAddress;
+	}
 
     // getters & setters
 }

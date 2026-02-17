@@ -3,6 +3,8 @@
 package com.agrowmart.entity.customer;
 
 import jakarta.persistence.*;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -126,5 +128,31 @@ public class Customer {
     public void addAddress(CustomerAddress address) {
         addresses.add(address);
         address.setCustomer(this);
+    }
+    
+    
+ // ─── NEW FIELDS ────────────────────────────────────────
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth;           // ← new: DOB
+
+    @Column(name = "kyc_completed", nullable = false)
+    private boolean kycCompleted = false;    // ← new: terms & conditions / KYC done
+    
+ // Getters & Setters (add these for new fields)
+
+    public LocalDate getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public void setDateOfBirth(LocalDate dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
+    }
+
+    public boolean isKycCompleted() {
+        return kycCompleted;
+    }
+
+    public void setKycCompleted(boolean kycCompleted) {
+        this.kycCompleted = kycCompleted;
     }
 }
