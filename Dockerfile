@@ -6,8 +6,9 @@ FROM eclipse-temurin:17-jdk-jammy AS builder
 WORKDIR /app
 
 COPY mvnw .
-COPY .mvn .mvn
+
 COPY pom.xml .
+COPY .mvn .mvn
 
 RUN chmod +x mvnw && ./mvnw dependency:go-offline
 
