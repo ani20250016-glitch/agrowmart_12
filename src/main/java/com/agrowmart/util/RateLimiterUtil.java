@@ -14,6 +14,8 @@ public class RateLimiterUtil {
         String rateKey = "rate:" + key;
         Long count = redisTemplate.opsForValue().increment(rateKey);
         if (count == 1) redisTemplate.expire(rateKey, windowSeconds, TimeUnit.SECONDS);
+        
+        
         return count <= maxRequests;
     }
 }

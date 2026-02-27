@@ -287,11 +287,13 @@ public class AdminSellerController {
      * Get all products (Regular, Women, and Agri) for a specific seller
      */
     @GetMapping("/{id}/products")
-    public ResponseEntity<ApiResponseDTO<?>> getVendorProducts(@PathVariable Long id) {
+    public ResponseEntity<ApiResponseDTO<?>> getVendorProducts(
+            @PathVariable("id") Long id   // 🔥 THIS IS THE FIX
+    ) {
         return ResponseEntity.ok(
                 new ApiResponseDTO<>(
-                        true, 
-                        "Vendor products fetched successfully", 
+                        true,
+                        "Vendor products fetched successfully",
                         sellerService.getProductsByVendorId(id)
                 )
         );

@@ -16,7 +16,15 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "orders", 
+    indexes = {
+        @Index(name = "idx_orders_customer_id", columnList = "customer_id"),
+        @Index(name = "idx_orders_merchant_status", columnList = "merchant_id, status"),
+        @Index(name = "idx_orders_status_payment", columnList = "status, payment_status"),
+        @Index(name = "idx_orders_settlement_created", columnList = "settlement_status, created_at"),
+        @Index(name = "idx_orders_delivery_mode", columnList = "delivery_mode")
+    }
+)
 public class Order {
 
     @Id

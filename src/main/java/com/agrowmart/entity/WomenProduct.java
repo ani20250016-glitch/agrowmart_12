@@ -12,8 +12,13 @@ import java.util.List;
 import com.agrowmart.entity.Product.ProductStatus;
 
 @Entity
-@Table(name = "women_products")
-
+@Table(name = "women_products",
+    indexes = {
+        @Index(name = "idx_women_seller", columnList = "seller_id"),
+        @Index(name = "idx_women_status_approval", columnList = "status, approval_status"),
+        @Index(name = "idx_women_category", columnList = "category")
+    }
+)
 public class WomenProduct {
 
     @Id

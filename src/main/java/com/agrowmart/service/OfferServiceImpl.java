@@ -51,6 +51,7 @@ public class OfferServiceImpl implements OfferService {
     }
 
     @Override
+    
     public List<OfferResponseDTO> getMyOffers(User vendor) {
     	if (vendor == null) {
             throw new AuthenticationFailedException("Vendor must be authenticated");

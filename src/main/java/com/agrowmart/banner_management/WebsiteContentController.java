@@ -27,18 +27,6 @@ public class WebsiteContentController {
         return ResponseEntity.ok(service.update(id, req));
     }
 
-    @GetMapping("/get-all/{type}")
-    public ResponseEntity<List<WebsiteContent>> fetchByType(@PathVariable ContentType type) {
-        return ResponseEntity.ok(service.getByType(type));
-    }
-
-    @GetMapping("/get-all/{type}/{status}")
-    public ResponseEntity<List<WebsiteContent>> fetchByTypeAndStatus(
-            @PathVariable ContentType type,
-            @PathVariable String status) {
-        return ResponseEntity.ok(service.getByTypeAndStatus(type, status));
-    }
-
     @DeleteMapping("/remove/{id}")
     public ResponseEntity<String> remove(@PathVariable Long id) {
         service.delete(id);
@@ -49,5 +37,20 @@ public class WebsiteContentController {
     public ResponseEntity<Void> incrementViews(@PathVariable Long id) {
         service.incrementViews(id);
         return ResponseEntity.ok().build();
+    }
+    
+    @GetMapping("/get-all/{type}")
+    public ResponseEntity<List<WebsiteContent>> fetchByType(
+            @PathVariable("type") ContentType type
+    ) {
+        return ResponseEntity.ok(service.getByType(type));
+    }
+
+    @GetMapping("/get-all/{type}/{status}")
+    public ResponseEntity<List<WebsiteContent>> fetchByTypeAndStatus(
+            @PathVariable("type") ContentType type,
+            @PathVariable("status") String status
+    ) {
+        return ResponseEntity.ok(service.getByTypeAndStatus(type, status));
     }
 }

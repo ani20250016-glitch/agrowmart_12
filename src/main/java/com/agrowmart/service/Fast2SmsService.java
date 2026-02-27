@@ -1,73 +1,87 @@
 package com.agrowmart.service;
 
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.web.util.UriComponentsBuilder;
-
-import java.util.HashMap;
-import java.util.Map;
 
 @Service
 public class Fast2SmsService {
 
+    private static final Logger log = LoggerFactory.getLogger(Fast2SmsService.class);
+
     @Value("${fast2sms.authorization}")
     private String authorization;
 
-    @Value("${fast2sms.sender_id}")
+    @Value("${fast2sms.sender_id:AGROMART}")
     private String senderId;
 
-    @Value("${fast2sms.route}")
-    private String route;
-
-    @Value("${fast2sms.base-url}")
+    @Value("${fast2sms.base-url:https://www.fast2sms.com/dev/bulkV2}")
     private String baseUrl;
 
     private final RestTemplate restTemplate = new RestTemplate();
 
-    /**
-     * Send OTP using Fast2SMS
-     * @param phone 10-digit number (without +91)
-     * @param otpCode 6-digit OTP
-     * @param purpose (optional - for logging)
-     */
     public void sendOtp(String phone, String otpCode, String purpose) {
-        // Clean phone number (remove +91 or spaces)
-        String cleanPhone = phone.replace("+91", "").replace(" ", "").trim();
 
-        // Build message (customize as needed)
-        String message = "Your AgroMart OTP is: " + otpCode + " (valid for 5 minutes). Do not share.";
+        log.info("=== Fast2SMS sendOtp called ===");
+        log.info("Purpose: {}", purpose);
 
-        // Build query params
-        Map<String, String> params = new HashMap<>();
-        params.put("authorization", authorization);
-        params.put("route", route);
-        params.put("sender_id", senderId);
-        params.put("message", message);
-        params.put("numbers", cleanPhone);
+        // Clean phone number
+        String cleanPhone = phone.replaceAll("[^0-9]", "").trim();
 
-        // Optional: If using DLT template
-        // params.put("template_id", "your_template_id");
-        // params.put("variables_values", otpCode + "|" + purpose);
-
-        // Build full URL
-        String url = UriComponentsBuilder.fromHttpUrl(baseUrl)
-                .queryParam("authorization", "{authorization}")
-                .queryParam("route", "{route}")
-                .queryParam("sender_id", "{sender_id}")
-                .queryParam("message", "{message}")
-                .queryParam("numbers", "{numbers}")
-                .buildAndExpand(params)
-                .toUriString();
+        if (cleanPhone.length() != 10 || !cleanPhone.matches("^[6-9]\\d{9}$")) {
+            log.error("Invalid phone format: {}", phone);
+            throw new IllegalArgumentException("Invalid Indian phone number");
+        }
 
         try {
-            String response = restTemplate.getForObject(url, String.class);
-            System.out.println("Fast2SMS sent to " + cleanPhone + " | Response: " + response);
+            // Prepare form data
+            MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+            formData.add("route", "otp");
+            formData.add("numbers", cleanPhone);
+            formData.add("variables_values", otpCode);
+            formData.add("flash", "0");
+
+           
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("authorization", authorization);
+
+            String json = """
+            {
+              "route": "dlt",
+              "sender_id": "AGROMART",
+              "message": "Your OTP is %s",
+              "variables_values": "%s",
+              "flash": 0,
+              "numbers": "%s"
+            }
+            """.formatted(otpCode, otpCode, cleanPhone);
+
+            HttpEntity<String> entity = new HttpEntity<>(json, headers);
+
+            ResponseEntity<String> response =
+                    restTemplate.postForEntity(baseUrl, entity, String.class);
+            
+            
+           
+
+            log.info("Fast2SMS Status: {}", response.getStatusCode());
+            log.info("Fast2SMS Response: {}", response.getBody());
+
+            if (response.getStatusCode().is2xxSuccessful()) {
+                log.info("✅ OTP sent successfully to {}", cleanPhone);
+            } else {
+                log.error("❌ Failed to send OTP: {}", response.getBody());
+            }
+
         } catch (Exception e) {
-            System.err.println("Fast2SMS failed for " + cleanPhone + ": " + e.getMessage());
-            // Fallback for development
-            System.out.println("DEV MODE - OTP: " + otpCode + " → " + cleanPhone);
+            log.error("❌ Fast2SMS error for {}: {}", cleanPhone, e.getMessage());
+            log.info("DEV FALLBACK → OTP {} for {}", otpCode, cleanPhone);
         }
     }
 }

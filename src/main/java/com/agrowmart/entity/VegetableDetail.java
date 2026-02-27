@@ -7,8 +7,11 @@ import java.math.BigDecimal;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 @Entity
-@Table(name = "vegetable_details")
-
+@Table(name = "vegetable_details",
+    indexes = {
+        @Index(name = "idx_veg_product_id", columnList = "product_id", unique = true)
+    }
+)
 public class VegetableDetail {
 
     @Id

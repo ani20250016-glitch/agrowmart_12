@@ -461,14 +461,6 @@ public class AgriProductService {
     }
     
     
-//    @Transactional(readOnly = true)
-//    public List<AgriProductResponseDTO> search(String keyword) {
-//        return repository.searchVisible(keyword)
-//            .stream()
-//            .map(this::entityToDto)
-//            .toList();
-//    }
- // In AgriProductService.java → searchPublic method
 
     @Transactional(readOnly = true)
     public Page<BaseAgriProduct> searchPublic(String keyword, Pageable pageable) {

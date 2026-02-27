@@ -3,7 +3,13 @@ package com.agrowmart.entity.customer;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "customer_address")
+@Table(name = "customer_address",
+    indexes = {
+        @Index(name = "idx_address_customer_id", columnList = "customer_id"),
+        @Index(name = "idx_address_pincode", columnList = "pincode"),
+        @Index(name = "idx_address_default", columnList = "defaultAddress")
+    }
+)
 public class CustomerAddress {
 
     public enum AddressType {

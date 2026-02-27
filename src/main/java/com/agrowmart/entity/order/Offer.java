@@ -7,11 +7,15 @@ import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-
 @Entity
-@Table(name = "offers")
-
-
+@Table(name = "offers",
+    indexes = {
+        @Index(name = "idx_offer_code", columnList = "code", unique = true),           // Fast promo code lookup/validation
+        @Index(name = "idx_offer_merchant_active", columnList = "merchant_id, isActive"), // Vendor dashboard: active offers
+        @Index(name = "idx_offer_dates", columnList = "startDate, endDate"),          // Date-range queries
+        @Index(name = "idx_offer_discount_type", columnList = "discountType")         // Optional: filter by type
+    }
+)
 public class Offer {
 
  public enum CustomerGroup {

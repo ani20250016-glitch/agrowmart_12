@@ -2,13 +2,6 @@ package com.agrowmart.dto.auth.customer;
 
 import java.time.LocalDate;
 
-//
-//public record CustomerRegisterRequest(
-//     String name,
-//     String email,
-//     String phone,
-//     String password
-//) {}
 
 public record CustomerRegisterRequest(
 	    String fullName,

@@ -18,9 +18,16 @@ import java.util.List;
 
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
 @Entity
-@Table(name = "agri_products")
+@Table(name = "agri_products",
+    indexes = {
+        @Index(name = "idx_agri_vendor_id", columnList = "AgrivendorId"),
+        @Index(name = "idx_agri_approval_status", columnList = "approval_status"),
+        @Index(name = "idx_agri_visible_customers", columnList = "visible_to_customers")
+   
+    }
+)
+
 @EntityListeners(AuditingEntityListener.class)
 @Inheritance(strategy = InheritanceType.JOINED)
 @DiscriminatorColumn(name = "Agricategory", discriminatorType = DiscriminatorType.STRING)

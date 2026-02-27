@@ -37,53 +37,7 @@ public class CategoryService {
     }
 
 
-    
-//    
-//    public CategoryResponseDTO create(CategoryCreateDTO dto, User currentUser) {
-//        String role = currentUser.getRole().getName();
-//        String requiredRootSlug = determineRequiredRootSlug(role); // vegetable-root, etc. or null
-//
-//        Long parentIdToUse = dto.parentId();
-//
-//        // === AUTO-ASSIGN PARENT FOR RESTRICTED VENDORS (VEGETABLE, SEAFOODMEAT, DAIRY) ===
-//        if (requiredRootSlug != null && parentIdToUse == null) {
-//            // Find the root category for this vendor type
-//            Category rootCategory = categoryRepo.findBySlug(requiredRootSlug)
-//                .orElseThrow(() -> new ResourceNotFoundException(
-//                    "System error: Required root category '" + requiredRootSlug + "' not found. Please run seeder."
-//                ));
-//            parentIdToUse = rootCategory.getId();
-//            System.out.println("AUTO-ASSIGNED parent for " + role + ": " + parentIdToUse);
-//        }
-//
-//        // === STRICT RULE: parentId MUST be provided now (either by user or auto-assigned) ===
-//        if (parentIdToUse == null) {
-//            throw new ForbiddenException("You must specify a parent category. Creating root categories is not allowed.");
-//        }
-//
-//        // Load the parent
-//        Category parent = categoryRepo.findById(parentIdToUse)
-//            .orElseThrow(() -> new ResourceNotFoundException("Parent category not found"));
-//
-//        // === RESTRICTED VENDORS: Ensure parent is under their allowed root ===
-//        if (requiredRootSlug != null) {
-//            if (!isUnderRoot(parent, requiredRootSlug)) {
-//                throw new ForbiddenException(
-//                    "You can only create categories under your section ('" + requiredRootSlug + "')."
-//                );
-//            }
-//        }
-//        // Note: Unrestricted roles (WOMEN, FARMER, etc.) can choose any existing parent → allowed
-//
-//        // Create the new category
-//        Category category = new Category();
-//        category.setName(dto.name());
-//        category.setSlug(dto.slug());
-//        category.setParent(parent);
-//
-//        category = categoryRepo.save(category);
-//        return toDto(category);
-//    }
+
     
     
  // CREATE Category
@@ -148,40 +102,6 @@ public class CategoryService {
     }
     
 
-//    public CategoryResponseDTO update(Long id, CategoryCreateDTO dto, User user) {
-//        Category cat = categoryRepo.findById(id)
-//            .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
-//
-//        // Determine allowed root for modification validation
-//        String allowedRoot = determineRequiredRootSlug(user.getRole().getName());
-//
-//        if (allowedRoot != null && !isUnderRoot(cat, allowedRoot)) {
-//            throw new ForbiddenException("You can only update categories in your section");
-//        }
-//
-//        cat.setName(dto.name());
-//        cat.setSlug(dto.slug());
-//
-//        if (dto.parentId() != null) {
-//            Category parent = categoryRepo.findById(dto.parentId())
-//                .orElseThrow(() -> new ResourceNotFoundException("Parent not found"));
-//            
-//            // Re-validate parent hierarchy during update
-//             if (allowedRoot != null && !isUnderRoot(parent, allowedRoot)) {
-//                 throw new ForbiddenException("Cannot move category outside of your designated section.");
-//             }
-//            cat.setParent(parent);
-//        } else {
-//             // Only allow setting parent to null if the user is unrestricted, or if it's already a root that the user created.
-//             if (allowedRoot != null && cat.getParent() != null) {
-//                 throw new ForbiddenException("Restricted vendors cannot detach a subcategory to make it a root category.");
-//             }
-//            cat.setParent(null);
-//        }
-//
-//        cat = categoryRepo.save(cat);
-//        return toDto(cat);
-//    }
 
  // UPDATE Category
     // ──────────────────────────────────────────────
@@ -231,21 +151,7 @@ public class CategoryService {
     }
     
     
-//    public void delete(Long id, User user) {
-//        Category cat = categoryRepo.findById(id)
-//            .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
-//
-//        // Determine allowed root for deletion validation
-//        String allowedRoot = determineRequiredRootSlug(user.getRole().getName());
-//
-//        if (allowedRoot != null && !isUnderRoot(cat, allowedRoot)) {
-//            throw new ForbiddenException("You can only delete categories from your section");
-//        }
-//
-//        categoryRepo.delete(cat);
-//    }
 
-    
  // ──────────────────────────────────────────────
     // DELETE Category
     // ──────────────────────────────────────────────
@@ -286,32 +192,7 @@ public class CategoryService {
     }
     
     
-    
- // In CategoryService.java
 
-//    public List<CategoryResponseDTO> getAllowedCategoriesForVendor(User currentUser) {
-//        String role = currentUser.getRole().getName();
-//        String requiredRootSlug = determineRequiredRootSlug(role);
-//
-//        // Unrestricted roles (e.g., WOMEN, FARMER, ADMIN) can see ALL categories
-//        if (requiredRootSlug == null) {
-//            return listAll(); // They can use any category
-//        }
-//
-//        // Restricted vendors (VEGETABLE, DAIRY, SEAFOODMEAT) → only under their root
-//        Category root = categoryRepo.findBySlug(requiredRootSlug)
-//            .orElseThrow(() -> new ResourceNotFoundException(
-//                "Root category not found for your role. Contact admin."
-//            ));
-//
-//        List<Category> allowed = new ArrayList<>();
-//        collectSubcategories(root, allowed);
-//
-//        return allowed.stream()
-//            .map(this::toDto)
-//            .toList();
-//    }
-    
  // ──────────────────────────────────────────────
     // GET Allowed Categories for Current Vendor
     // ──────────────────────────────────────────────

@@ -1,6 +1,3 @@
-
-
-
 package com.agrowmart.admin_seller_management.service;
 
 import com.agrowmart.admin_seller_management.dto.*;
@@ -11,6 +8,7 @@ import com.agrowmart.admin_seller_management.enums.AccountStatus;
 import com.agrowmart.admin_seller_management.enums.DocumentStatus;
 import com.agrowmart.admin_seller_management.enums.RejectReason;
 import com.agrowmart.admin_seller_management.repository.AdminAuditLogRepository;
+import com.agrowmart.admin_seller_management.repository.AdminRepository;
 import com.agrowmart.entity.*;
 import com.agrowmart.exception.AuthExceptions.BusinessValidationException;
 import com.agrowmart.exception.ResourceNotFoundException;
@@ -38,10 +36,12 @@ public class AdminSellerService {
     private final ProductRepository productRepository;
     private final WomenProductRepository womenProductRepository;
     private final AdminAuditLogRepository adminAuditLogRepository;
+    private final AdminRepository adminRepository;
+    
     public AdminSellerService(
             UserRepository userRepository,
             RoleRepository roleRepository,
-            ShopRepository shopRepository,AdminAuditService adminAuditService,ProductRepository productRepository,WomenProductRepository womenproductRepository,AgriProductRepository agriProductRepository,AdminAuditLogRepository adminAuditLogRepository) {
+            ShopRepository shopRepository,AdminAuditService adminAuditService,ProductRepository productRepository,WomenProductRepository womenproductRepository,AgriProductRepository agriProductRepository,AdminAuditLogRepository adminAuditLogRepository,AdminRepository adminRepository) {
 
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -51,6 +51,7 @@ public class AdminSellerService {
         this.womenProductRepository=womenproductRepository;
         this.agriProductRepository =agriProductRepository;
         this.adminAuditLogRepository = adminAuditLogRepository;
+        this.adminRepository = adminRepository;
     }
 
     // ──────────────────────────────────────────────
@@ -542,37 +543,7 @@ public class AdminSellerService {
                 )
         );
     }
-// // 🔥 NEW: Specific Seller Products Logic (Regular + Women Products)
-//    public List<Map<String, Object>> getProductsByVendorId(Long vendorId) {
-//        List<Map<String, Object>> regularProducts = productRepository.findByMerchantId(vendorId)
-//                .stream().map(p -> {
-//                    Map<String, Object> map = new HashMap<>();
-//                    map.put("id", p.getId());
-//                    map.put("name", p.getProductName());
-//                    map.put("price", "Price N/A"); 
-//                    map.put("img", (p.getImagePaths() != null && !p.getImagePaths().isBlank()) ? p.getImagePaths().split(",")[0] : null);
-//                    map.put("status", p.getApprovalStatus());
-//                    map.put("type", "REGULAR");
-//                    return map;
-//                }).toList();
-//
-//        List<Map<String, Object>> womenProducts = womenProductRepository.findBySellerId(vendorId)
-//                .stream().map(p -> {
-//                    Map<String, Object> map = new HashMap<>();
-//                    map.put("id", p.getId());
-//                    map.put("name", p.getName());
-//                    map.put("price", "₹" + p.getMinPrice()); 
-//                    map.put("img", (p.getImageUrlList() != null && !p.getImageUrlList().isEmpty()) ? p.getImageUrlList().get(0) : null);
-//                    map.put("status", p.getApprovalStatus());
-//                    map.put("type", "WOMEN");
-//                    return map;
-//                }).toList();
-//
-//        List<Map<String, Object>> allProducts = new ArrayList<>();
-//        allProducts.addAll(regularProducts);
-//        allProducts.addAll(womenProducts);
-//        return allProducts;
-//    }
+
     // 🔥 NEW: Specific Seller Products Logic (Regular + Women Products)
     public List<Map<String, Object>> getProductsByVendorId(Long vendorId) {
         List<Map<String, Object>> regularProducts = productRepository.findByMerchantId(vendorId)
@@ -599,10 +570,6 @@ public class AdminSellerService {
                     return map;
                 }).toList();
 
-//        List<Map<String, Object>> allProducts = new ArrayList<>();
-//        allProducts.addAll(regularProducts);
-//        allProducts.addAll(womenProducts);
-//        return allProducts;
         
         // 3. Agri Products (Standardized for Frontend Loop)
         List<Map<String, Object>> agriProducts = agriProductRepository.findByVendorId(vendorId)
@@ -662,13 +629,21 @@ public class AdminSellerService {
             dto.setCreatedAt(log.getCreatedAt());
             dto.setIpAddress(log.getIpAddress());
 
-            User admin = userRepository.findById(log.getAdminId()).orElse(null);
+            // Correct lookup: use Admin entity/table
+            Admin admin = adminRepository.findById(log.getAdminId()).orElse(null);
             if (admin != null) {
                 dto.setAdminId(admin.getId());
-                dto.setAdminName(admin.getName());
-                dto.setAdminRole(admin.getRole() != null ? admin.getRole().getName() : null);
+                dto.setAdminName(admin.getFullName());          // ← use getFullName()
+                dto.setAdminRole(
+                    admin.getRole() != null ? admin.getRole().name() : null   // or .toString()
+                );
+            } else {
+                // Optional fallback – helps debugging
+                dto.setAdminName("Unknown Admin (ID: " + log.getAdminId() + ")");
+                dto.setAdminRole(null);
             }
 
+            // Vendor lookup is correct (vendors are in users table)
             User vendor = userRepository.findById(log.getVendorId()).orElse(null);
             if (vendor != null) {
                 dto.setVendorId(vendor.getId());

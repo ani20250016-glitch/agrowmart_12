@@ -6,6 +6,7 @@ import com.agrowmart.dto.auth.order.*;
 import com.agrowmart.entity.User;
 import com.agrowmart.entity.customer.Customer;
 import com.agrowmart.entity.order.Order;
+import com.agrowmart.exception.AuthExceptions.BusinessValidationException;
 import com.agrowmart.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -193,5 +194,26 @@ public class OrderController {
     @PreAuthorize("hasAnyAuthority('CUSTOMER','VEGETABLE','DAIRY','SEAFOODMEAT','WOMEN','FARMER','AGRI','DELIVERY')")
     public ResponseEntity<OrderStatusResponseDTO> getOrderStatus(@PathVariable String orderId) {
         return ResponseEntity.ok(orderService.getOrderStatus(orderId));
+    }
+    
+    
+    
+    @PostMapping("/create-from-cart")
+    @PreAuthorize("hasAuthority('CUSTOMER')")
+    public ResponseEntity<Object> createOrderFromCart(
+            @AuthenticationPrincipal Customer customer,
+            @Valid @RequestBody OrderRequestDTO request) {
+
+        // Safety check: prevent people from sending items by mistake
+        if (request.items() != null && !request.items().isEmpty()) {
+            throw new BusinessValidationException(
+                "When using /create-from-cart, do NOT send 'items'. " +
+                "Items are automatically taken from your cart."
+            );
+        }
+
+        return ResponseEntity.status(201).body(
+            orderService.createOrderFromCart(customer, request)
+        );
     }
 }

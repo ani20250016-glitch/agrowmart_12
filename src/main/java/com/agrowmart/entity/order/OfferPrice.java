@@ -4,7 +4,13 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "offer_prices")
+@Table(name = "offer_prices",
+    indexes = {
+    		@Index(name = "idx_offerprice_id", columnList = "id")
+ // If reversed join needed
+    }
+)
+
 public class OfferPrice {
 
     @Id

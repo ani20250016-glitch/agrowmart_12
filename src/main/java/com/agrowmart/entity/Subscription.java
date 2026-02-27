@@ -8,8 +8,15 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "subscriptions")
-
+@Table(name = "subscriptions",
+    indexes = {
+        @Index(name = "idx_subscription_user_id", columnList = "user_id"),           // Fast load subscriptions per user
+        @Index(name = "idx_subscription_plan", columnList = "plan"),                 // Filter by plan type
+        @Index(name = "idx_subscription_active", columnList = "active"),             // Quick check for active subscriptions
+        @Index(name = "idx_subscription_expiry", columnList = "expiry_date"),        // Find expiring/expired subscriptions
+          // Soft-delete filter
+    }
+)
 public class Subscription {
 
     @Id

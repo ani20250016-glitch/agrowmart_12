@@ -7,8 +7,12 @@ import com.agrowmart.entity.order.Order;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "offer_usages")
-
+@Table(name = "offer_usages",
+    indexes = {
+        @Index(name = "idx_usage_customer_offer", columnList = "customer_id, offer_id"),
+        @Index(name = "idx_usage_order_id", columnList = "order_id")
+    }
+)
 public class OfferUsage {
  @Id
  @GeneratedValue(strategy = GenerationType.IDENTITY)

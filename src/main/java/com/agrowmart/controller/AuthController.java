@@ -5,9 +5,11 @@ import com.agrowmart.dto.auth.*;
 import com.agrowmart.dto.auth.shop.ShopRequest;
 import com.agrowmart.entity.Shop;
 import com.agrowmart.entity.User;
+import com.agrowmart.entity.order.Order.OrderStatus;
 import com.agrowmart.enums.OtpPurpose;
 import com.agrowmart.exception.AuthExceptions.AuthenticationFailedException;
 import com.agrowmart.exception.AuthExceptions.BusinessValidationException;
+import com.agrowmart.repository.OrderRepository;
 import com.agrowmart.service.AuthService;
 import com.agrowmart.service.ShopService;
 
@@ -21,26 +23,31 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+	private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     private final AuthService authService;
     private final ShopService shopService;
+    private final OrderRepository orderRepository;
+    
 
-    public AuthController(AuthService authService,ShopService shopService) {
+    public AuthController(AuthService authService,ShopService shopService,OrderRepository orderRepository) {
         this.authService = authService;
         this.shopService=shopService;
+        this.orderRepository = orderRepository;
     }
 
     // ──────────────────────────────────────────────
@@ -406,35 +413,7 @@ public class AuthController {
         return ResponseEntity.ok(photoUrl);
     }
 
-    // ──────────────────────────────────────────────
-    // 10. Update Online/Offline Status (Vendor only)
-    // ──────────────────────────────────────────────
-//    @PutMapping("/status")
-//    public ResponseEntity<String> updateStatus(
-//            @RequestBody Map<String, String> body,
-//            @AuthenticationPrincipal User user) {
-//        if (user == null) {
-//            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-//        }
-//        if (!"YES".equalsIgnoreCase(user.getProfileCompleted())) {
-//            return ResponseEntity.badRequest().body("Please complete your profile first");
-//        }
-//
-//        String newStatus = body.get("status");
-//        if (newStatus == null || (!"ONLINE".equalsIgnoreCase(newStatus) && !"OFFLINE".equalsIgnoreCase(newStatus))) {
-//            return ResponseEntity.badRequest().body("Status must be 'ONLINE' or 'OFFLINE'");
-//        }
-//
-//        user.setOnlineStatus(newStatus.toUpperCase());
-//        authService.save(user);
-//        return ResponseEntity.ok(user.getOnlineStatus());
-//    }
-//    
-//    
-//   
-    
-    
-    
+
     
     @PutMapping("/status")
     public ResponseEntity<?> updateOnlineStatus(
@@ -630,5 +609,47 @@ public class AuthController {
                         .body("Something went wrong. Please try again.");
             }
         }
-    
+ 
+        
+ //----- logout
+        @PostMapping("/logout")
+        @PreAuthorize("hasAnyRole('VENDOR', 'FARMER')")  // or just 'VENDOR' — adjust
+        public ResponseEntity<Map<String, Object>> logout(
+                @AuthenticationPrincipal User currentUser) {
+
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("message", "Not authenticated"));
+            }
+
+            // Only vendors/farmers have this restriction (customers can logout freely)
+            boolean isVendor = currentUser.getRole() != null &&
+                    List.of("VEGETABLE", "DAIRY", "WOMEN", "AGRI" /* etc */)
+                            .contains(currentUser.getRole().getName());
+
+            if (isVendor && orderRepository.existsByMerchant_IdAndStatus(currentUser.getId(), OrderStatus.PENDING)) {
+           	    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+           	            .body(Map.of(
+           	                    "message", "Cannot logout",
+           	                    "reason", "You have one or more pending orders to accept or reject.",
+           	                    "action", "Please handle all pending orders first."
+           	            ));
+           	}
+
+            // Perform logout
+            // For JWT → usually client deletes token
+            // Here we can just clear SecurityContext (optional in stateless)
+            SecurityContextHolder.clearContext();
+
+            // Optional: mark user offline
+            if (isVendor) {
+                currentUser.setOnlineStatus("OFFLINE");
+                authService.save(currentUser);
+            }
+
+            return ResponseEntity.ok(Map.of(
+                    "message", "Logout successful",
+                    "status", "success"
+            ));
+        }
 }

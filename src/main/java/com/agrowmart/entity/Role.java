@@ -3,7 +3,13 @@ package com.agrowmart.entity;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "roles")
+@Table(name = "roles",
+    indexes = {
+        @Index(name = "idx_role_name", columnList = "name", unique = true),     // Fast lookup by role name
+                 // Soft-delete filter
+    }
+)
+
 public class Role {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

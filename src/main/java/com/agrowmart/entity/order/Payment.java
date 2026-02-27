@@ -7,7 +7,13 @@ import java.time.LocalDateTime;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "payments")
+@Table(name = "payments",
+    indexes = {
+        @Index(name = "idx_payment_order_id", columnList = "orderId"),
+        @Index(name = "idx_payment_razorpay_id", columnList = "razorpayPaymentId", unique = true),
+        @Index(name = "idx_payment_status", columnList = "status")
+    }
+)
 public class Payment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

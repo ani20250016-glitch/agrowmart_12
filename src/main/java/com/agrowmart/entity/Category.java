@@ -8,8 +8,14 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
-@Table(name = "categories")
-
+@Table(name = "categories",
+    indexes = {
+        @Index(name = "idx_category_parent_id", columnList = "parent_id"),
+        @Index(name = "idx_category_name", columnList = "name"),
+        @Index(name = "idx_category_slug", columnList = "slug", unique = true)
+   
+    }
+)
 public class Category {
 
     @Id

@@ -363,34 +363,6 @@ this.userRepo=userRepo;
     }
   
 
-    // ===================== SEARCH =====================
- 
-//    public Page<ProductResponseDTO> search(ProductSearchDTO filter) {
-//        Pageable pageable = PageRequest.of(
-//                Optional.ofNullable(filter.page()).orElse(0),
-//                Optional.ofNullable(filter.size()).orElse(20),
-//                Sort.by("createdAt").descending()
-//        );
-//
-//        Specification<Product> spec = Specification.where(null);
-//
-//        if (StringUtils.hasText(filter.name())) {
-//            spec = spec.and((root, query, cb) ->
-//                    cb.like(cb.lower(root.get("productName")), "%" + filter.name().toLowerCase() + "%"));
-//        }
-//        if (filter.categoryId() != null) {
-//            spec = spec.and((root, query, cb) -> cb.equal(root.get("category").get("id"), filter.categoryId()));
-//        }
-//        if (StringUtils.hasText(filter.status())) {
-//            spec = spec.and((root, query, cb) ->
-//                    cb.equal(root.get("status"), Product.ProductStatus.valueOf(filter.status())));
-//        }
-//
-//        // THIS IS THE ONLY CORRECT WAY WHEN METHOD REFERENCE DOESN'T WORK
-//        Page<Product> productPage = productRepo.findAll(spec, pageable);
-//
-//        return productPage.map(product -> toResponseDto(product));
-//    }
     public Page<Product> search(ProductSearchDTO filter) {
         // Safe pagination defaults
         int pageNum = (filter.page() != null) ? filter.page() : 0;

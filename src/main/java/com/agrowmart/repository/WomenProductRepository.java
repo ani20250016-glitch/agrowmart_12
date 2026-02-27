@@ -85,4 +85,11 @@ public interface WomenProductRepository extends JpaRepository<WomenProduct, Long
 		Page<WomenProduct> findAll(Specification<WomenProduct> spec, Pageable pageable);
 
     // ──── NO MORE DeletedFalse method below this line ────
+		@Query("""
+			    SELECT w FROM WomenProduct w
+			    WHERE w.seller.shop.id = :shopId
+			      AND w.approvalStatus = 'APPROVED'
+			      AND w.isAvailable = true
+			""")
+			List<WomenProduct> findByShopId(@Param("shopId") Long shopId);
 }

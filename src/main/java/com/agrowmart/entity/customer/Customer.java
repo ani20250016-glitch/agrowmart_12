@@ -1,4 +1,3 @@
-// src/main/java/com/agrowmart/entity/customer/Customer.java
 
 package com.agrowmart.entity.customer;
 
@@ -11,7 +10,14 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Table(name = "customers")
+@Table(name = "customers",
+    indexes = {
+        @Index(name = "idx_customer_phone", columnList = "phone", unique = true),
+        @Index(name = "idx_customer_email", columnList = "email", unique = true),
+        @Index(name = "idx_customer_uuid", columnList = "uuid", unique = true),
+        @Index(name = "idx_customer_active", columnList = "is_active")
+    }
+)
 public class Customer {
 
     @Id

@@ -3,7 +3,15 @@ package com.agrowmart.entity.AgriProduct;
 import jakarta.persistence.*;
  
 @Entity
-@Table(name = "agri_seeds")
+@Table(name = "agri_seeds",
+    indexes = {
+        @Index(name = "idx_seeds_crop_type", columnList = "SeedscropType"),
+        @Index(name = "idx_seeds_variety", columnList = "Seedsvariety"),
+        @Index(name = "idx_seeds_class", columnList = "seedClass")
+    
+    }
+)
+
 @DiscriminatorValue("SEEDS")
 public class Seeds extends BaseAgriProduct {
     

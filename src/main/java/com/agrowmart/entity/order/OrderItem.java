@@ -5,9 +5,16 @@ import java.math.BigDecimal;
 import com.agrowmart.entity.Product;
 import com.agrowmart.entity.WomenProduct;
 import com.agrowmart.entity.AgriProduct.BaseAgriProduct;
-
 @Entity
-@Table(name = "order_items")
+@Table(name = "order_items",
+    indexes = {
+        @Index(name = "idx_orderitem_order_id", columnList = "order_id"),
+        @Index(name = "idx_orderitem_product_id", columnList = "product_id"),
+        @Index(name = "idx_orderitem_women_product_id", columnList = "women_product_id"),
+        @Index(name = "idx_orderitem_agri_product_id", columnList = "agri_product_id")
+    }
+)
+
 public class OrderItem {
 
     @Id

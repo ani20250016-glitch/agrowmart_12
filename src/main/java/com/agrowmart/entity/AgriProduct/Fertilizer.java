@@ -3,7 +3,12 @@ package com.agrowmart.entity.AgriProduct;
 import jakarta.persistence.*;
  
 @Entity
-@Table(name = "agri_fertilizer")
+@Table(name = "agri_fertilizer",
+    indexes = {
+        @Index(name = "idx_fertilizer_type", columnList = "fertilizerType")
+    }
+)
+
 @DiscriminatorValue("FERTILIZER")
 public class Fertilizer extends BaseAgriProduct {
     

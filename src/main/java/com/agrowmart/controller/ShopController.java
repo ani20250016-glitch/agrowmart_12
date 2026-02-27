@@ -149,11 +149,7 @@ public class ShopController {
      ));
  }
 
- 
-// @PostMapping("/search")
-// public Page<ShopSummaryDTO> search(@RequestBody ShopSearchDTO filter) {
-//     return shopService.searchShops(filter);
-// }
+
  
  @GetMapping("/search")
  public ResponseEntity<Page<ShopSummaryDTO>> searchShops(

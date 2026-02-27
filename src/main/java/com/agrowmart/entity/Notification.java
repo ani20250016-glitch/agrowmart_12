@@ -68,7 +68,16 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "notifications")
+@Table(name = "notifications",
+    indexes = {
+        @Index(name = "idx_notification_user_id", columnList = "user_id"),           // Fast load notifications per user
+        @Index(name = "idx_notification_success", columnList = "success"),           // Filter successful/failed notifications
+        @Index(name = "idx_notification_sent_at", columnList = "sent_at")          // Sort by time (recent first)
+           // Soft-delete filter
+    }
+)
+
+
 public class Notification {
 
     @Id

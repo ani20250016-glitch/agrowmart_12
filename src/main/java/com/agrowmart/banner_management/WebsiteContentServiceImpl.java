@@ -81,12 +81,7 @@ public class WebsiteContentServiceImpl implements WebsiteContentService {
         // Repository madhun active content find kara
         return repository.findActiveContentForVendor(ContentType.BANNER, LocalDate.now());
     }
-//
-//	@Override
-//	public List<WebsiteContent> getActiveBannersForVendor1() {
-//		// TODO Auto-generated method stub
-//		return null;
-//	}
+
 //    
     
     

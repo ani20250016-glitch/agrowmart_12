@@ -45,7 +45,9 @@ public class SecurityConfig {
                 "https://*.vercel.app",
                 "https://agrowmart.vercel.app",
                 "capacitor://localhost",
-                "http://localhost"
+                "http://localhost",
+                "https://agrowmart-admin-panal.vercel.app"
+                
         ));
 
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
@@ -82,6 +84,8 @@ public class SecurityConfig {
                 .requestMatchers(
                         "/api/admin/auth/**",          
                         "/api/auth/**",
+                        "/api/send-otp",
+                        "api/verify-otp",
                         "/api/forgot-password-email",
                         "api/verify-otp-email-reset",
                         "/api/customer/auth/**",

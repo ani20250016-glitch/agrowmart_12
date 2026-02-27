@@ -135,44 +135,6 @@ public class CustomerAuthController {
         }
     }
 
-    // ──────────────────────────────────────────────
-    // 9. Update Profile (PATCH - partial updates + photo)
-    // ──────────────────────────────────────────────
-//    @PatchMapping(value = "/update-profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-//    public ResponseEntity<CustomerProfileResponse> updateProfile(
-//            @AuthenticationPrincipal Customer customer,
-//            @RequestPart(value = "fullName", required = false) String fullName,
-//            @RequestPart(value = "email", required = false) String email,
-//            @RequestPart(value = "gender", required = false) String gender,
-//            @RequestPart(value = "profileImage", required = false) MultipartFile profileImageFile,
-//            @RequestPart(value = "phone", required = false) String newPhone) throws IOException {
-//
-//        if (customer == null) {
-//            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-//        }
-//
-//        // Phone change is blocked here for security (needs separate OTP flow)
-//        if (newPhone != null && !newPhone.trim().isEmpty()) {
-//            return ResponseEntity.badRequest().body(null); // or throw exception
-//        }
-//
-//        Customer updated = customerAuthService.updateProfile(
-//                customer, fullName, email, gender, profileImageFile, newPhone);
-//
-//        CustomerProfileResponse response = new CustomerProfileResponse(
-//                updated.getId(),
-//                updated.getFullName(),
-//                updated.getEmail(),
-//                updated.getPhone(),
-//                updated.getGender(),
-//                updated.getProfileImage(),
-//                updated.isPhoneVerified()
-//        );
-//
-//        return ResponseEntity.ok(response);
-//    }
-//    
-//    
     
     
     @PatchMapping(value = "/update-profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

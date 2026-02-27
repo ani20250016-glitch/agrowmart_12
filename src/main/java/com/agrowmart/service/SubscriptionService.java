@@ -124,31 +124,6 @@ public class SubscriptionService {
         );
     }
 
-    
-//    public Map<String, String> createRazorpayOrder(User user, SubscriptionPlan plan) {
-//        ensureAgriVendor(user);
-//
-//        try {
-//            int amountPaise = plan.getPrice() * 100;
-//
-//            JSONObject req = new JSONObject()
-//                    .put("amount", amountPaise)
-//                    .put("currency", "INR")
-//                    .put("receipt", "agri_" + user.getId())
-//                    .put("notes", Map.of("userId", user.getId(), "plan", plan.name()));
-//
-//            Order order = razorpay.orders.create(req);
-//
-//            return Map.of(
-//                    "orderId", order.get("id"),
-//                    "amount", String.valueOf(amountPaise),
-//                    "currency", "INR",
-//                    "key", razorpayKeyId
-//            );
-//        } catch (RazorpayException e) {
-//            throw new RuntimeException("Failed to create Razorpay order", e);
-//        }
-//    }
 
     
     public Map<String, String> createRazorpayOrder(User user, SubscriptionPlan plan) {
@@ -183,39 +158,6 @@ public class SubscriptionService {
         }
     }
     
-    
- //   @Transactional
-//    public void processSuccessfulPayment(String orderId, String paymentId) throws RazorpayException {
-//        Order order = razorpay.orders.fetch(orderId);
-//
-//        if (!"paid".equals(order.get("status"))) {
-//            return;
-//        }
-//
-//        JSONObject notes = order.get("notes");
-//        Long userId = Long.parseLong(notes.getString("userId"));
-//        SubscriptionPlan plan = SubscriptionPlan.valueOf(notes.getString("plan"));
-//
-//        User user = userRepo.findById(userId)
-//                .orElseThrow(() -> new RuntimeException("User not found"));
-//
-//        ensureAgriVendor(user);
-//
-//        // Create new subscription record
-//        Subscription sub = new Subscription();
-//        sub.setUser(user);
-//        sub.setPlan(plan);
-//        sub.setStartDate(LocalDateTime.now());
-//        sub.setExpiryDate(LocalDateTime.now().plusMonths(1));
-//        sub.setActive(true);
-//        sub.setRazorpayPaymentId(paymentId);
-//        subscriptionRepo.save(sub);
-//
-//        // Make existing products visible again (if they were hidden)
-//        agriProductRepo.findByVendor(user)
-//                .forEach(p -> p.setVisibleToCustomers(true));
-//        agriProductRepo.saveAll(agriProductRepo.findByVendor(user));
-//    }
 
  // ──────────────────────────────────────────────
     // Process successful payment (webhook)

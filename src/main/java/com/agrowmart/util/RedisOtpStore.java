@@ -181,7 +181,7 @@ public class RedisOtpStore {
         } else {
             // Phone
             try {
-                fast2SmsService.sendOtp("+" + normalizedTarget, code, purpose.name());
+            	fast2SmsService.sendOtp(normalizedTarget, code, purpose.name());
             } catch (Exception e) {
                 log.error("Failed to send SMS OTP to {}: {}", normalizedTarget, e.getMessage());
                 // Still allow success response — don't fail the whole request

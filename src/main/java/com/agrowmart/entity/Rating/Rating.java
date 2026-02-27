@@ -9,9 +9,17 @@ import com.agrowmart.entity.User;
 import com.agrowmart.entity.customer.Customer;
 
 @Entity
-@Table(name = "ratings", uniqueConstraints = {
- @UniqueConstraint(columnNames = {"rater_id", "rated_id"}) // One rating per customer per vendor
-})
+@Table(name = "ratings",
+    uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"rater_id", "rated_id"}) // One rating per customer per vendor
+    },
+    indexes = {
+        @Index(name = "idx_rating_rater_id", columnList = "rater_id"),
+        @Index(name = "idx_rating_rated_id", columnList = "rated_id"),
+        @Index(name = "idx_rating_stars", columnList = "stars"),
+        @Index(name = "idx_rating_created_at", columnList = "createdAt")
+    }
+)
 public class Rating {
  @Id
  @GeneratedValue(strategy = GenerationType.IDENTITY)

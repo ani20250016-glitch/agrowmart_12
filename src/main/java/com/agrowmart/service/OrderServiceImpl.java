@@ -8,6 +8,7 @@ import com.agrowmart.entity.AgriProduct.BaseAgriProduct;
 import com.agrowmart.entity.customer.Customer;
 import com.agrowmart.entity.customer.CustomerAddress;
 import com.agrowmart.entity.order.*;
+import com.agrowmart.entity.order.Order.OrderStatus;
 import com.agrowmart.enums.DeliveryMode;
 import com.agrowmart.enums.VendorAcceptThenCancelReason;
 import com.agrowmart.enums.VendorCancelReason;
@@ -282,6 +283,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     // Helper method (same as before, but now reusable)
+    @Transactional
     private Order createSingleVendorOrder(Customer customer, Long merchantId, List<OrderItemRequestDTO> items,
                                           OrderRequestDTO request, CustomerAddress deliveryAddress) {
         User merchant = userRepository.findById(merchantId)
@@ -575,6 +577,12 @@ public class OrderServiceImpl implements OrderService {
         if (cart.getItems().isEmpty()) {
             throw new BusinessValidationException("Cart has no items");
         }
+        
+     // Optional but recommended safety
+        Long singleVendorId = getVendorIdOfCart(cart);
+        if (singleVendorId == null) {
+            throw new IllegalStateException("Cart is in invalid state - cannot determine vendor");
+        }
 
         CustomerAddress deliveryAddress = customer.getAddresses().stream()
                 .filter(a -> a.getId().equals(request.deliveryAddressId()))
@@ -604,10 +612,21 @@ public class OrderServiceImpl implements OrderService {
 
         cart.getItems().clear();
         cartRepository.save(cart);
+        
+     // Notify & return
+        notifyOrderUpdate(firstOrder, "New order placed from cart!", "NEW_ORDER");
 
         return mapToResponse(firstOrder);
     }
 
+    private Long getVendorIdOfCart(Cart cart) {
+        if (cart.getItems().isEmpty()) {
+            return null;
+        }
+        CartItem anyItem = cart.getItems().get(0);
+        return resolveMerchantId(anyItem);   // reuse your existing method
+    }
+    
     private Order createOrderForVendor(
             Customer customer,
             Long merchantId,
@@ -1149,35 +1168,6 @@ public class OrderServiceImpl implements OrderService {
 
 
 
-//    private OrderResponseDTO mapToResponse(Order order) {
-//        List<OrderItemResponseDTO> items = order.getItems().stream()
-//                .map(item -> new OrderItemResponseDTO(
-//                        item.getId(),
-//                        item.getProduct().getId(),
-//                        item.getQuantity(),
-//                        item.getPricePerUnit(),
-//                        item.getTotalPrice()
-//                ))
-//                .toList();
-//        return new OrderResponseDTO(
-//                order.getId(),
-//                order.getCustomer().getId(),
-//                order.getMerchant().getId(),
-//                order.getSubtotal(),
-//                order.getDiscountAmount(),
-//                order.getDeliveryCharge(),
-//                order.getTotalPrice(),
-//                order.getPromoCode(),
-//                order.getStatus().name(),
-//                order.getCreatedAt(),
-//                order.getUpdatedAt(),
-//                items,
-//                order.getCancelReason(),
-//                order.getCancelledBy(),
-//                order.getCancelledAt()
-//        );
-//    }
-
     
     
     
@@ -1392,5 +1382,8 @@ public class OrderServiceImpl implements OrderService {
    
     
   
-    
+    @Override
+    public boolean hasPendingOrders(Long vendorId) {
+        return orderRepository.existsByMerchant_IdAndStatus(vendorId, OrderStatus.PENDING);
+    }
 }

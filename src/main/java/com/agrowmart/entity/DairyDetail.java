@@ -7,8 +7,11 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "dairy_details")
-
+@Table(name = "dairy_details",
+    indexes = {
+        @Index(name = "idx_dairy_product_id", columnList = "product_id", unique = true)
+    }
+)
 public class DairyDetail {
 
 	@Id

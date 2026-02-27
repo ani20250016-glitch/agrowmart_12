@@ -191,13 +191,7 @@ public class ShopService {
  }
 
 
- // ===================== CLOUDINARY HELPER =====================
-// private String uploadIfPresent(MultipartFile file) throws IOException {
-//     if (file == null || file.isEmpty()) {
-//         return null;
-//     }
-//     return cloudinaryService.upload(file); // 🔥 ONLY CLOUDINARY
-// }
+
  private String uploadIfPresent(MultipartFile file) {
      if (file == null || file.isEmpty()) {
          return null;
@@ -434,21 +428,6 @@ private Boolean isShopOpenFromWorkingHours(Shop shop) {
     }
 }
 
-// ===================== SEARCH =====================
-//public Page<ShopSummaryDTO> searchShops(ShopSearchDTO filter) {
-//
-//    PageRequest pageable = PageRequest.of(
-//            filter.page(),
-//            filter.size()
-//    );
-//
-//    return shopRepository.searchShops(
-//            filter.keyword(),
-//            filter.city(),
-//            filter.pincode(),
-//            pageable
-//    ).map(this::toSummary);
-//}
 public Page<Shop> searchShops(String keyword, String city, String pincode, Pageable pageable) {
     Specification<Shop> spec = Specification.where(ShopSpecification.isApprovedAndActive());
 

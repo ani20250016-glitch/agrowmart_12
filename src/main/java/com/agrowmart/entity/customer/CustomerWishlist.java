@@ -1,6 +1,5 @@
 package com.agrowmart.entity.customer;
 
-//src/main/java/com/agrowmart/entity/customer/CustomerWishlist.java
 
 
 import jakarta.persistence.*;
@@ -8,7 +7,13 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "customer_wishlists",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"customer_id", "product_id", "product_type"}))
+    uniqueConstraints = @UniqueConstraint(columnNames = {"customer_id", "product_id", "product_type"}),
+    indexes = {
+        @Index(name = "idx_wishlist_customer_id", columnList = "customer_id"),
+        @Index(name = "idx_wishlist_product_id_type", columnList = "product_id, product_type")
+    }
+)
+
 public class CustomerWishlist {
  @Id
  @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -218,48 +218,7 @@ public class AuthService {
         return userRepo.save(user);
     }
    
-  //-----------------------------------
-//    @Transactional
-//    public User completeProfile(UpdateProfileRequest r, User user) throws IOException {
-//        if (r.businessName() != null) user.setBusinessName(r.businessName());
-//        if (r.address() != null) user.setAddress(r.address());
-//        if (r.city() != null) user.setCity(r.city());
-//        if (r.state() != null) user.setState(r.state());
-//        if (r.country() != null) user.setCountry(r.country());
-//        if (r.postalCode() != null) user.setPostalCode(r.postalCode());
-//        if (r.aadhaarNumber() != null) user.setAadhaarNumber(r.aadhaarNumber());
-//        if (r.panNumber() != null) user.setPanNumber(r.panNumber());
-//        
-//        if (r.udyamRegistrationNumber() != null) user.setUdyamRegistrationNumber(r.udyamRegistrationNumber());
-//        
-//        
-//        if (r.gstCertificateNumber() != null) user.setGstCertificateNumber(r.gstCertificateNumber());
-//        if (r.tradeLicenseNumber() != null) user.setTradeLicenseNumber(r.tradeLicenseNumber());
-//        if (r.fssaiLicenseNumber() != null) user.setFssaiLicenseNumber(r.fssaiLicenseNumber());
-//        if (r.bankName() != null) user.setBankName(r.bankName());
-//        if (r.accountHolderName() != null) user.setAccountHolderName(r.accountHolderName());
-//        if (r.bankAccountNumber() != null) user.setBankAccountNumber(r.bankAccountNumber());
-//        if (r.ifscCode() != null) user.setIfscCode(r.ifscCode());
-//        if (r.upiId() != null) user.setUpiId(r.upiId());
-//        // Upload files
-//        if (r.aadhaarImage() != null && !r.aadhaarImage().isEmpty()) {
-//            user.setAadhaarImagePath(cloudinaryService.upload(r.aadhaarImage()));
-//        }
-//        if (r.panImage() != null && !r.panImage().isEmpty()) {
-//            user.setPanImagePath(cloudinaryService.upload(r.panImage()));
-//        }
-//        if (r.udyamRegistrationImage() != null && !r.udyamRegistrationImage().isEmpty()) {
-//            user.setUdyamRegistrationImagePath(cloudinaryService.upload(r.udyamRegistrationImage()));
-//        }
-//        if (r.fssaiLicenseFile() != null && !r.fssaiLicenseFile().isEmpty()) {
-//            user.setFssaiLicensePath(cloudinaryService.upload(r.fssaiLicenseFile()));
-//        }
-//        if (r.photo() != null && !r.photo().isEmpty()) {
-//            user.setPhotoUrl(cloudinaryService.upload(r.photo()));
-//        }
-//        user.setProfileCompleted("YES");
-//        return userRepo.save(user);
-//    }
+ 
        
     /* ------------------------------------------------- SEND OTP ------------------------------------------------- */
 //    @Transactional

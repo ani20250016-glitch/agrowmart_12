@@ -3,7 +3,12 @@ package com.agrowmart.entity.AgriProduct;
 import jakarta.persistence.*;
  
 @Entity
-@Table(name = "agri_pipe")
+@Table(name = "agri_pipe",
+    indexes = {
+        @Index(name = "idx_pipe_type", columnList = "Pipetype"),
+        @Index(name = "idx_pipe_size", columnList = "Pipesize")
+    }
+)
 @DiscriminatorValue("PIPE")
 public class Pipe extends BaseAgriProduct {
     

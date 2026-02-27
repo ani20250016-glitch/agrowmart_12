@@ -5,8 +5,13 @@ import jakarta.persistence.*;
 
 
 @Entity
-@Table(name = "products")
-
+@Table(name = "products",
+    indexes = {
+        @Index(name = "idx_products_merchant_id", columnList = "merchant_id"),
+        @Index(name = "idx_products_status_approval", columnList = "status, approval_status"),
+        @Index(name = "idx_products_category_id", columnList = "category_id")
+        }
+)
 public class Product {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

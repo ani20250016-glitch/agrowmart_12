@@ -13,6 +13,13 @@ import java.util.Date;
     uniqueConstraints = {
         @UniqueConstraint(columnNames = {"customer_id", "product_id"}),
         @UniqueConstraint(columnNames = {"customer_id", "women_product_id"})
+    },
+    indexes = {
+        @Index(name = "idx_prating_customer_id", columnList = "customer_id"),
+        @Index(name = "idx_prating_product_id", columnList = "product_id"),
+        @Index(name = "idx_prating_women_product_id", columnList = "women_product_id"),
+        @Index(name = "idx_prating_stars", columnList = "stars"),
+        @Index(name = "idx_prating_created_at", columnList = "createdAt")
     }
 )
 public class ProductRating {

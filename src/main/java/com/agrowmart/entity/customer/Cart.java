@@ -8,8 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "carts")
-
+@Table(name = "carts",
+    indexes = {
+        @Index(name = "idx_cart_customer_id", columnList = "customer_id", unique = true)
+    }
+)
 public class Cart {
 
     @Id

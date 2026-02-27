@@ -635,4 +635,12 @@ public class WomenProductService {
 
           return productRepo.findAll(spec, pageable);
       }
+      
+      
+      public List<WomenProductResponseDTO> getProductsByShop(Long shopId) {
+    	    return productRepo.findByShopId(shopId)
+    	            .stream()
+    	            .map(this::toDTO)
+    	            .toList();
+    	}   
 }
