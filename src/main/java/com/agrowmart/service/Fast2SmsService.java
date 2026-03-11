@@ -5,8 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
 @Service
@@ -15,73 +13,87 @@ public class Fast2SmsService {
     private static final Logger log = LoggerFactory.getLogger(Fast2SmsService.class);
 
     @Value("${fast2sms.authorization}")
-    private String authorization;
+    private String apiKey;
 
-    @Value("${fast2sms.sender_id:AGROMART}")
+    @Value("${fast2sms.base-url}")
+    private String baseUrl;
+
+    @Value("${fast2sms.sender_id:}")
     private String senderId;
 
-    @Value("${fast2sms.base-url:https://www.fast2sms.com/dev/bulkV2}")
-    private String baseUrl;
+    @Value("${fast2sms.template_id:}")
+    private String templateId;
 
     private final RestTemplate restTemplate = new RestTemplate();
 
     public void sendOtp(String phone, String otpCode, String purpose) {
 
         log.info("=== Fast2SMS sendOtp called ===");
-        log.info("Purpose: {}", purpose);
 
-        // Clean phone number
         String cleanPhone = phone.replaceAll("[^0-9]", "").trim();
 
-        if (cleanPhone.length() != 10 || !cleanPhone.matches("^[6-9]\\d{9}$")) {
-            log.error("Invalid phone format: {}", phone);
+        if (cleanPhone.length() != 10) {
             throw new IllegalArgumentException("Invalid Indian phone number");
         }
 
         try {
-            // Prepare form data
-            MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
-            formData.add("route", "otp");
-            formData.add("numbers", cleanPhone);
-            formData.add("variables_values", otpCode);
-            formData.add("flash", "0");
 
-           
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("authorization", authorization);
+            headers.set("authorization", apiKey);
 
-            String json = """
-            {
-              "route": "dlt",
-              "sender_id": "AGROMART",
-              "message": "Your OTP is %s",
-              "variables_values": "%s",
-              "flash": 0,
-              "numbers": "%s"
+            String json;
+
+            // ===============================
+            // USE DLT IF TEMPLATE ID EXISTS
+            // ===============================
+            if (templateId != null && !templateId.isBlank()) {
+
+                log.info("Using DLT route");
+
+                json = """
+                {
+                  "route": "dlt",
+                  "sender_id": "%s",
+                  "template_id": "%s",
+                  "numbers": "%s",
+                  "variables_values": "%s",
+                  "flash": 0
+                }
+                """.formatted(senderId, templateId, cleanPhone, otpCode);
+
+            } else {
+
+                // ===============================
+                // FALLBACK TO QUICK ROUTE
+                // ===============================
+                log.info("Using QCK route");
+
+                json = """
+                {
+                  "route": "qck",
+                  "message": "Your OTP is %s",
+                  "language": "english",
+                  "numbers": "%s"
+                }
+                """.formatted(otpCode, cleanPhone);
             }
-            """.formatted(otpCode, otpCode, cleanPhone);
 
             HttpEntity<String> entity = new HttpEntity<>(json, headers);
 
             ResponseEntity<String> response =
                     restTemplate.postForEntity(baseUrl, entity, String.class);
-            
-            
-           
 
             log.info("Fast2SMS Status: {}", response.getStatusCode());
             log.info("Fast2SMS Response: {}", response.getBody());
 
-            if (response.getStatusCode().is2xxSuccessful()) {
-                log.info("✅ OTP sent successfully to {}", cleanPhone);
-            } else {
-                log.error("❌ Failed to send OTP: {}", response.getBody());
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                throw new RuntimeException("SMS sending failed");
             }
 
         } catch (Exception e) {
-            log.error("❌ Fast2SMS error for {}: {}", cleanPhone, e.getMessage());
-            log.info("DEV FALLBACK → OTP {} for {}", otpCode, cleanPhone);
+            log.error("❌ Fast2SMS Error: {}", e.getMessage());
+            throw new RuntimeException("Failed to send OTP");
         }
     }
 }

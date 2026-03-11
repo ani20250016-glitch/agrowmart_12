@@ -7,6 +7,8 @@ import com.agrowmart.entity.customer.CustomerAddress;
 import com.agrowmart.enums.DeliveryMode;
 import com.agrowmart.enums.VendorAcceptThenCancelReason;
 import com.agrowmart.enums.VendorCancelReason;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -313,6 +315,85 @@ public class Order {
 
 	public void setDeliveryAddress(CustomerAddress deliveryAddress) {
 	    this.deliveryAddress = deliveryAddress;
+	}
+	
+	//--------04 -03 - 2026 
+	// In Order.java (add these two methods)
+
+	public void refreshVendorPickupToken() {
+	    this.vendorPickupToken = UUID.randomUUID().toString();
+	    this.vendorPickupTokenExpiry = LocalDateTime.now().plusMinutes(10);
+	}
+
+	public void refreshCustomerDeliveryToken() {
+	    this.userDeliveryToken = UUID.randomUUID().toString();
+	    this.userDeliveryTokenExpiry = LocalDateTime.now().plusMinutes(5);
+	}
+	
+	
+	@OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+	@JsonIgnore
+	private List<OrderStatusHistory> statusHistories = new ArrayList<>();
+	
+	
+	// In Order.java – add these 3 fields
+
+	@Column(name = "delivery_otp", length = 6)
+	private String deliveryOtp;           // e.g. "927481"
+
+	@Column(name = "delivery_otp_used", nullable = false)
+	private boolean deliveryOtpUsed = false;
+
+	// Optional: timestamp when OTP was used (good for audit)
+	@Column(name = "otp_used_at")
+	private LocalDateTime otpUsedAt;
+
+	public List<OrderStatusHistory> getStatusHistories() {
+		return statusHistories;
+	}
+
+	public void setStatusHistories(List<OrderStatusHistory> statusHistories) {
+		this.statusHistories = statusHistories;
+	}
+
+	public String getDeliveryOtp() {
+		return deliveryOtp;
+	}
+
+	public void setDeliveryOtp(String deliveryOtp) {
+		this.deliveryOtp = deliveryOtp;
+	}
+
+	public boolean isDeliveryOtpUsed() {
+		return deliveryOtpUsed;
+	}
+
+	public void setDeliveryOtpUsed(boolean deliveryOtpUsed) {
+		this.deliveryOtpUsed = deliveryOtpUsed;
+	}
+
+	public LocalDateTime getOtpUsedAt() {
+		return otpUsedAt;
+	}
+
+	public void setOtpUsedAt(LocalDateTime otpUsedAt) {
+		this.otpUsedAt = otpUsedAt;
+	}
+	
+	
+	// Inside Order class
+
+	// Proof photo uploaded by vendor during OTP confirmation
+	@Column(name = "delivery_proof_photo_url", length = 500)
+	private String deliveryProofPhotoUrl;
+
+	// Getter & Setter
+	public String getDeliveryProofPhotoUrl() {
+	    return deliveryProofPhotoUrl;
+	}
+
+	public void setDeliveryProofPhotoUrl(String deliveryProofPhotoUrl) {
+	    this.deliveryProofPhotoUrl = deliveryProofPhotoUrl;
 	}
 	
 }

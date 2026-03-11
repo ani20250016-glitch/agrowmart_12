@@ -1,6 +1,9 @@
 
 package com.agrowmart.service;
 
+import com.agrowmart.admin_orders_management.AdminOrderDetailDTO;
+import com.agrowmart.admin_orders_management.AdminOrderOverviewDTO;
+import com.agrowmart.admin_orders_management.AdminOrderStatusUpdateDTO;
 import com.agrowmart.dto.auth.order.OrderRequestDTO;
 import com.agrowmart.dto.auth.order.OrderResponseDTO;
 import com.agrowmart.dto.auth.order.OrderStatusResponseDTO;
@@ -12,7 +15,13 @@ import jakarta.validation.Valid;
 
 import com.agrowmart.entity.User;
 
+import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.multipart.MultipartFile;
+
 
 public interface OrderService {
     OrderResponseDTO createOrder(Customer customer, OrderRequestDTO request);
@@ -45,4 +54,41 @@ public interface OrderService {
 	Object createOrderFromCart(Customer customer, @Valid OrderRequestDTO request);
 	
 	
+//------------ for qr
+	
+	Order refreshVendorPickupQR(String orderId, User vendor);
+
+    Order refreshCustomerDeliveryQR(String orderId, Customer customer);
+
+    OrderResponseDTO mapToResponse(Order order);
+	
+    //--------------------
+    
+  //addded by aakanksha-04-03-2026
+  	List<AdminOrderOverviewDTO> getAllOrdersForAdmin(
+              String statusFilter,        // optional
+              Long merchantIdFilter,      // optional
+              LocalDate fromDate,         // optional
+              LocalDate toDate,           // optional
+              Pageable pageable
+      );
+
+      AdminOrderDetailDTO getOrderDetailForAdmin(String orderId);
+
+      OrderResponseDTO updateOrderStatusByAdmin(
+              String orderId,
+              AdminOrderStatusUpdateDTO request,
+              User admin
+      );
+
+      OrderResponseDTO cancelOrderByAdmin(
+              String orderId,
+              String reason,
+              User admin
+      );
+
+      // Optional – very powerful / dangerous – use with care
+      void forceDeleteOrder(String orderId, User admin);
+      
+      Order confirmDeliveryWithOtp(String orderId, String otp, MultipartFile proofPhoto, User vendor) ;
 }

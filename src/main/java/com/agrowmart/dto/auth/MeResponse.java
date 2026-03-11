@@ -20,6 +20,9 @@ public record MeResponse(
         String gstCertificateNumber,
         String tradeLicenseNumber,
         String fssaiLicenseNumber,
+        String AadhaarNumber,
+        String PanNumber,// ← instead of String workingHours  
+        
 
         String aadhaarImagePath,
         String panImagePath,
@@ -52,7 +55,8 @@ public record MeResponse(
         String shopCoverPhoto,
         String shopLicensePhoto,
      // Changed
-        String workingHoursJson,     // ← instead of String workingHours        
+        String workingHoursJson,
+        
         
         
         String shopDescription,

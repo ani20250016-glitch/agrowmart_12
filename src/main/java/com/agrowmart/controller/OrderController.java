@@ -3,6 +3,8 @@
 package com.agrowmart.controller;
 
 import com.agrowmart.dto.auth.order.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.MediaType;
 import com.agrowmart.entity.User;
 import com.agrowmart.entity.customer.Customer;
 import com.agrowmart.entity.order.Order;
@@ -14,7 +16,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+
+import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -57,7 +62,7 @@ public class OrderController {
     @PostMapping("/cancel/{orderId}")
     @PreAuthorize("hasAuthority('CUSTOMER')")
     public ResponseEntity<OrderResponseDTO> cancelOrder(
-            @PathVariable String orderId,
+    		   @PathVariable("orderId") String orderId,
             @AuthenticationPrincipal Customer customer,
             @Valid @RequestBody OrderCancelRequestDTO request) {
         return ResponseEntity.ok(orderService.cancelOrderByCustomer(orderId, customer, request.reason()));
@@ -102,7 +107,7 @@ public class OrderController {
     @PostMapping("/accept/{orderId}")
     @PreAuthorize("hasAnyAuthority('VEGETABLE', 'DAIRY', 'SEAFOODMEAT', 'WOMEN', 'FARMER', 'AGRI')")
     public ResponseEntity<OrderResponseDTO> acceptOrder(
-            @PathVariable String orderId,
+            @PathVariable("orderId") String orderId,
             @AuthenticationPrincipal User vendor) {
         return ResponseEntity.ok(orderService.acceptOrder(orderId, vendor));
     }
@@ -113,7 +118,7 @@ public class OrderController {
     @PostMapping("/reject/{orderId}")
     @PreAuthorize("hasAnyAuthority('VEGETABLE', 'DAIRY', 'SEAFOODMEAT', 'WOMEN', 'FARMER', 'AGRI')")
     public ResponseEntity<OrderResponseDTO> rejectOrder(
-            @PathVariable String orderId,
+    		   @PathVariable("orderId") String orderId,
             @AuthenticationPrincipal User vendor) {
         return ResponseEntity.ok(orderService.rejectOrder(orderId, vendor));
     }
@@ -126,7 +131,7 @@ public class OrderController {
     @PostMapping("/{orderId}/ready")
     @PreAuthorize("hasAnyAuthority('VEGETABLE', 'DAIRY', 'SEAFOODMEAT', 'WOMEN', 'FARMER', 'AGRI')")
     public ResponseEntity<OrderResponseDTO> markOrderReady(
-            @PathVariable String orderId,
+    		   @PathVariable("orderId") String orderId,
             @AuthenticationPrincipal User vendor) {
         return ResponseEntity.ok(orderService.markOrderReady(orderId, vendor));
     }
@@ -138,7 +143,7 @@ public class OrderController {
     @PostMapping("/{orderId}/generate-pickup-qr")
     @PreAuthorize("hasAnyAuthority('VEGETABLE', 'DAIRY', 'SEAFOODMEAT', 'WOMEN', 'FARMER', 'AGRI')")
     public ResponseEntity<OrderResponseDTO> generatePickupQR(
-            @PathVariable String orderId,
+    		   @PathVariable("orderId") String orderId,
             @AuthenticationPrincipal User vendor) {
         return ResponseEntity.ok(orderService.generateVendorPickupQR(orderId, vendor));
     }
@@ -149,7 +154,7 @@ public class OrderController {
     @PostMapping("/vendor/cancel/{orderId}")
     @PreAuthorize("hasAnyAuthority('VEGETABLE', 'DAIRY', 'SEAFOODMEAT', 'WOMEN', 'FARMER', 'AGRI')")
     public ResponseEntity<OrderResponseDTO> vendorCancelOrder(
-            @PathVariable String orderId,
+    		   @PathVariable("orderId") String orderId,
             @AuthenticationPrincipal User vendor,
             @Valid @RequestBody OrderCancelRequestDTO request) {
         return ResponseEntity.ok(orderService.cancelOrderByVendor(orderId, vendor, request.reason()));
@@ -161,7 +166,7 @@ public class OrderController {
     @PostMapping("/cod-collected/{orderId}")
     @PreAuthorize("hasAnyAuthority('VEGETABLE', 'DAIRY', 'SEAFOODMEAT', 'WOMEN', 'FARMER', 'AGRI')")
     public ResponseEntity<OrderResponseDTO> confirmCodCollected(
-            @PathVariable String orderId,
+    		   @PathVariable("orderId") String orderId,
             @AuthenticationPrincipal User vendor) {
         return ResponseEntity.ok(orderService.confirmCodCollected(orderId, vendor));
     }
@@ -178,15 +183,15 @@ public class OrderController {
      * - VENDOR_PICKUP: pickup from vendor shop
      * - USER_DELIVERY: delivery confirmation to customer
      */
+   
     @PostMapping("/{orderId}/scan")
-    @PreAuthorize("hasAuthority('DELIVERY')")
+    @PreAuthorize("hasAnyAuthority('DELIVERY', 'VEGETABLE', 'DAIRY', 'SEAFOODMEAT', 'WOMEN', 'FARMER', 'AGRI')")
     public ResponseEntity<OrderResponseDTO> scanQrCode(
-            @PathVariable String orderId,
+    		  @PathVariable("orderId") String orderId,
             @Valid @RequestBody ScanRequestDTO scanRequest,
-            @AuthenticationPrincipal User deliveryPartner) {
-        return ResponseEntity.ok(orderService.scanToken(orderId, scanRequest, deliveryPartner));
+            @AuthenticationPrincipal User scanner) {
+        return ResponseEntity.ok(orderService.scanToken(orderId, scanRequest, scanner));
     }
-    
     
 
     // Quick status check
@@ -215,5 +220,50 @@ public class OrderController {
         return ResponseEntity.status(201).body(
             orderService.createOrderFromCart(customer, request)
         );
+    }
+    
+
+    
+  //--------
+ // Vendor clicks "Show Pickup QR" button (only DELIVERY_PARTNER mode)
+    @PostMapping("/{orderId}/vendor/refresh-pickup-qr")
+    @PreAuthorize("hasAnyAuthority('VEGETABLE','DAIRY','SEAFOODMEAT','WOMEN','FARMER','AGRI')")
+    public ResponseEntity<OrderResponseDTO> refreshVendorPickupQR(
+    		   @PathVariable("orderId") String orderId,
+            @AuthenticationPrincipal User vendor) {
+        Order updatedOrder = orderService.refreshVendorPickupQR(orderId, vendor);
+        return ResponseEntity.ok(orderService.mapToResponse(updatedOrder));
+    }
+
+    // Customer clicks "Show Delivery QR" button
+    @PostMapping("/{orderId}/customer/refresh-delivery-qr")
+    @PreAuthorize("hasAuthority('CUSTOMER')")
+    public ResponseEntity<OrderResponseDTO> refreshCustomerDeliveryQR(
+    		   @PathVariable("orderId") String orderId,
+            @AuthenticationPrincipal Customer customer) {
+        Order updatedOrder = orderService.refreshCustomerDeliveryQR(orderId, customer);
+        return ResponseEntity.ok(orderService.mapToResponse(updatedOrder));
+    }
+    
+    
+  //----otp
+    @PostMapping(value = "/{orderId}/confirm-delivery-otp", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyAuthority('VEGETABLE','DAIRY','SEAFOODMEAT','WOMEN','FARMER','AGRI')")
+    public ResponseEntity<OrderResponseDTO> confirmDeliveryWithOtpAndPhoto(
+            @PathVariable("orderId") String orderId,
+            @RequestPart("otp") String otp,
+            @RequestPart(value = "proofPhoto", required = true) MultipartFile proofPhoto,
+            @AuthenticationPrincipal User vendor) throws IOException {
+
+        if (otp == null || otp.trim().length() != 6 || !otp.matches("\\d{6}")) {
+            throw new BusinessValidationException("Valid 6-digit OTP required");
+        }
+
+        if (proofPhoto == null || proofPhoto.isEmpty()) {
+            throw new BusinessValidationException("Proof photo is required");
+        }
+
+        Order updated = orderService.confirmDeliveryWithOtp(orderId, otp.trim(), proofPhoto, vendor);
+        return ResponseEntity.ok(orderService.mapToResponse(updated));
     }
 }

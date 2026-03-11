@@ -111,4 +111,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
        // Fetch active vendors
        Page<User> findByRole_IdInAndDeletedFalse(List<Long> roleIds, Pageable pageable);
+       
+   // ------ farmar
+       // ───── Farmer queries ─────
+          @Query("SELECT u FROM User u WHERE u.role.name = 'FARMER'")
+          Page<User> findAllFarmers(Pageable pageable);
+
+          @Query("SELECT u FROM User u WHERE u.role.name = 'FARMER' AND u.accountStatus = :status")
+          Page<User> findFarmersByAccountStatus(@Param("status") AccountStatus status, Pageable pageable);
+
+          @Query("SELECT u FROM User u WHERE u.role.name = 'FARMER' AND " +
+                 "(LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+                 "LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+                 "u.phone LIKE CONCAT('%', :search, '%'))")
+          Page<User> findFarmersBySearch(@Param("search") String search, Pageable pageable);
 }

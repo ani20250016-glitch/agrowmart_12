@@ -11,22 +11,16 @@
 !**/src/test/**/build/
 
 ##################################
-# Environment / Secrets (CRITICAL)
+# Application Secrets (VERY IMPORTANT)
 ##################################
 
-# Firebase / Cloud / Keys
+# Ignore production configuration
+src/main/resources/application-prod.properties
 
+# Ignore env files
+.env
 
-# Spring credentials (contains real secrets)
-**/application.properties
-
-
-# Firebase / Cloud / Keys
-# serviceAccountKey.json
-# serviceAccountKey-prod.json
-# serviceAccountKey-dev.json
-# application.properties
-/secrets/
+# Keys / certificates
 *.pem
 *.key
 *.crt
@@ -38,16 +32,16 @@ logs/
 *.log
 
 ##################################
-# IDEs
+# IDE Files
 ##################################
 
-### IntelliJ IDEA ###
+### IntelliJ ###
 .idea/
-*.iws
 *.iml
 *.ipr
+*.iws
 
-### Spring Tool Suite / Eclipse ###
+### Eclipse / STS ###
 .apt_generated
 .classpath
 .factorypath
@@ -58,13 +52,6 @@ logs/
 
 ### VS Code ###
 .vscode/
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
 
 ##################################
 # OS Files

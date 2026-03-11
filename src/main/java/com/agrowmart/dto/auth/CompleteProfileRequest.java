@@ -50,9 +50,11 @@ public record CompleteProfileRequest(
  
  @RequestPart(required = false) String shopDescription,
  @RequestPart(required = false) String shopLicense,
- @RequestPart(required = false) MultipartFile shopPhoto,
- @RequestPart(required = false) MultipartFile shopCoverPhoto,
- @RequestPart(required = false) MultipartFile shopLicensePhoto,
+ 
+ MultipartFile shopPhoto,
+ MultipartFile shopCoverPhoto,
+ MultipartFile shopLicensePhoto,
+ 
  @RequestPart(required = false) String opensAt,   // "HH:mm"
  @RequestPart(required = false) String closesAt   // "HH:mm"
  

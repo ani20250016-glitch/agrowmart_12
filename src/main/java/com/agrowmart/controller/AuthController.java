@@ -26,6 +26,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
@@ -64,7 +65,6 @@ public class AuthController {
     
     @PutMapping(value = "/complete-profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<User> completeProfile(
-            // ── Profile fields ───────────────────────────────────────────────
             @RequestPart(value = "businessName", required = false) String businessName,
             @RequestPart(value = "address", required = false) String address,
             @RequestPart(value = "city", required = false) String city,
@@ -83,22 +83,19 @@ public class AuthController {
             @RequestPart(value = "ifscCode", required = false) String ifscCode,
             @RequestPart(value = "upiId", required = false) String upiId,
 
-            // ── Files ─────────────────────────────────────────────────────────
             @RequestPart(value = "fssaiLicenseFile", required = false) MultipartFile fssaiLicenseFile,
             @RequestPart(value = "photo", required = false) MultipartFile photo,
             @RequestPart(value = "aadhaarImage", required = false) MultipartFile aadhaarImage,
             @RequestPart(value = "panImage", required = false) MultipartFile panImage,
             @RequestPart(value = "udyamRegistrationImage", required = false) MultipartFile udyamRegistrationImage,
-            @RequestPart(value = "kycConsentGiven", required = true)
-            String kycConsentGivenStr,  // ← NEW required field
-            // ── Shop fields (all optional) ────────────────────────────────────
+
+            @RequestPart(value = "kycConsentGiven", required = true) String kycConsentGivenStr,
+
+            // Shop fields
             @RequestPart(value = "shopName", required = false) String shopName,
             @RequestPart(value = "shopType", required = false) String shopType,
             @RequestPart(value = "shopAddress", required = false) String shopAddress,
-         // ← YE NAYA ADD KAR
             @RequestPart(value = "workingHoursJson", required = false) String workingHoursJson,
-            
-            
             @RequestPart(value = "shopDescription", required = false) String shopDescription,
             @RequestPart(value = "shopLicense", required = false) String shopLicense,
             @RequestPart(value = "shopPhoto", required = false) MultipartFile shopPhoto,
@@ -109,82 +106,74 @@ public class AuthController {
 
             @AuthenticationPrincipal User currentUser) throws IOException {
 
-        if (currentUser == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-     // ── Safe parsing of consent ────────────────────────────────────────
-        boolean kycConsentGiven = false;
+        // Manually build the record
+        CompleteProfileRequest request = new CompleteProfileRequest(
+            businessName,
+            address,
+            city,
+            state,
+            country,
+            postalCode,
+            aadhaarNumber,
+            panNumber,
+            udyamRegistrationNumber,
+            gstCertificateNumber,
+            tradeLicenseNumber,
+            fssaiLicenseNumber,
+            bankName,
+            accountHolderName,
+            bankAccountNumber,
+            ifscCode,
+            upiId,
+            fssaiLicenseFile,
+            photo,
+            aadhaarImage,
+            panImage,
+            udyamRegistrationImage,
 
-        if (kycConsentGivenStr != null) {
-            String cleaned = kycConsentGivenStr.trim().toLowerCase();
+            // Parse kycConsentGiven
+            "true".equalsIgnoreCase(kycConsentGivenStr) || "1".equals(kycConsentGivenStr) || 
+            "yes".equalsIgnoreCase(kycConsentGivenStr),
 
-            // Accept common true values
-            if ("true".equals(cleaned) || 
-                "1".equals(cleaned) || 
-                "yes".equals(cleaned) || 
-                "on".equals(cleaned)) {
-                kycConsentGiven = true;
-            }
-            // Explicitly reject false values if you want (optional)
-            // else if ("false".equals(cleaned) || "0".equals(cleaned) || "no".equals(cleaned)) {
-            //     kycConsentGiven = false;
-            // }
-        }
-
-        if (!kycConsentGiven) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "You must confirm that the submitted documents are genuine and belong to you."
-            );
-        }
-        // Build DTO for profile update
-        CompleteProfileRequest profileReq = new CompleteProfileRequest(
-                businessName, address, city, state, country, postalCode,
-                aadhaarNumber, panNumber, udyamRegistrationNumber,
-                gstCertificateNumber, tradeLicenseNumber, fssaiLicenseNumber,
-                bankName, accountHolderName, bankAccountNumber, ifscCode, upiId,
-                fssaiLicenseFile, photo, aadhaarImage, panImage, udyamRegistrationImage,
-                kycConsentGiven,
-
-                // Shop fields passed to record
-                shopName, shopType, shopAddress, workingHoursJson, shopDescription,
-                shopLicense, shopPhoto, shopCoverPhoto, shopLicensePhoto,
-                opensAt, closesAt
+            shopName,
+            shopType,
+            shopAddress,
+            workingHoursJson,
+            shopDescription,
+            shopLicense,
+            shopPhoto,
+            shopCoverPhoto,
+            shopLicensePhoto,
+            opensAt,
+            closesAt
         );
 
-        // Update user profile
-        User updatedUser = authService.completeProfile(profileReq, currentUser);
+        // Now pass to service
+        User updatedUser = authService.completeProfile(request, currentUser);
 
-        // ── Optional: Create or update shop if any shop-related field was provided ──
+        // Your shop creation/update logic...
         boolean hasShopData = shopName != null || shopType != null || shopAddress != null ||
-        		workingHoursJson != null || shopLicense != null ||
-                              shopPhoto != null || shopCoverPhoto != null || shopLicensePhoto != null ||
-                              opensAt != null || closesAt != null;
+            workingHoursJson != null || shopDescription != null || shopLicense != null ||
+            shopPhoto != null || shopCoverPhoto != null || shopLicensePhoto != null ||
+            opensAt != null || closesAt != null;
 
         if (hasShopData) {
-            LocalTime openTime  = opensAt  != null && !opensAt.isBlank()  ? LocalTime.parse(opensAt.trim())  : null;
-            LocalTime closeTime = closesAt != null && !closesAt.isBlank() ? LocalTime.parse(closesAt.trim()) : null;
+            LocalTime openTime = opensAt != null ? LocalTime.parse(opensAt.trim()) : null;
+            LocalTime closeTime = closesAt != null ? LocalTime.parse(closesAt.trim()) : null;
 
             ShopRequest shopReq = new ShopRequest(
-                    shopName,
-                    shopType,
-                    shopAddress,
-                    workingHoursJson,
-                    shopDescription != null ? shopDescription.trim() : "",
-                    shopLicense,
-                    openTime,
-                    closeTime,
-                    shopPhoto,
-                    shopCoverPhoto,
-                    shopLicensePhoto
+                shopName, shopType, shopAddress, workingHoursJson,
+                shopDescription, shopLicense, openTime, closeTime,
+                shopPhoto, shopCoverPhoto, shopLicensePhoto
             );
 
             shopService.createOrUpdateShop(shopReq, updatedUser);
         }
 
-        // Final response
         return ResponseEntity.ok(updatedUser);
     }
+    
+    
     // ──────────────────────────────────────────────
     // 3. Update Profile (PATCH - partial + photo)
     // ──────────────────────────────────────────────
@@ -291,6 +280,7 @@ public class AuthController {
     // 8. Get Current User (Vendor/Farmer) - Masked KYC
     // ──────────────────────────────────────────────
     // 6. Get Current User (UPDATED with percentage and onlineStatus)
+ // 6. Get Current User (UPDATED with percentage and onlineStatus)
     @GetMapping("/me")
     public ResponseEntity<MeResponse> me(@AuthenticationPrincipal User user) {
     	if (user == null) {
@@ -341,6 +331,9 @@ public class AuthController {
                 user.getGstCertificateNumber(),
                 user.getTradeLicenseNumber(),
                 user.getFssaiLicenseNumber(),
+                user.getAadhaarNumber(),
+                user.getPanNumber(),
+                
 
                 // --- DOCUMENT IMAGES ---
                 user.getAadhaarImagePath(),

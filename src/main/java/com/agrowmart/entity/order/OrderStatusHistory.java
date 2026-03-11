@@ -6,6 +6,8 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 @Entity
 @Table(name = "order_status_history",
     indexes = {
@@ -19,6 +21,7 @@ public class OrderStatusHistory {
     private Long id;
 
     @ManyToOne
+	@JsonIgnore
     @JoinColumn(name = "order_id")
     private Order order;
 

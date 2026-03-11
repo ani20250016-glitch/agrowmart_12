@@ -1,6 +1,15 @@
 
 package com.agrowmart.service;
 
+import com.agrowmart.admin_orders_management.AdminOrderDetailDTO;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.MediaType;
+import com.agrowmart.admin_orders_management.AdminOrderOverviewDTO;
+import com.agrowmart.admin_orders_management.AdminOrderStatusUpdateDTO;
+import com.agrowmart.admin_orders_management.CustomerSummaryDTO;
+import com.agrowmart.admin_orders_management.MerchantSummaryDTO;
+import com.agrowmart.admin_orders_management.OrderItemSummaryDTO;
+import com.agrowmart.admin_orders_management.StatusHistorySummaryDTO;
 import com.agrowmart.dto.auth.order.*;
 import com.agrowmart.entity.*;
 import com.agrowmart.entity.Product.ProductStatus;
@@ -20,13 +29,21 @@ import com.agrowmart.repository.*;
 import com.agrowmart.entity.customer.Cart;
 import com.agrowmart.entity.customer.CartItem;
 import com.agrowmart.repository.customer.CartRepository;
+
+import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.hibernate.Hibernate;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -54,8 +71,9 @@ public class OrderServiceImpl implements OrderService {
     private final NotificationService notificationService;
     private final CartRepository cartRepository;
     private final AgriProductRepository agriProductRepository;
+    private final CloudinaryService cloudinaryService;
 
-
+    private final ShopRepository shopRepository;
  
     public OrderServiceImpl(
             OrderRepository orderRepository,
@@ -72,7 +90,9 @@ public class OrderServiceImpl implements OrderService {
             NotificationService notificationService,
             OrderWebSocketService  orderWebSocketService,
             CartRepository cartRepository,
-            AgriProductRepository agriProductRepository
+            AgriProductRepository agriProductRepository,
+            CloudinaryService cloudinaryService,
+            ShopRepository shopRepository   // ← ADD THIS
     		) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
@@ -89,7 +109,9 @@ public class OrderServiceImpl implements OrderService {
         this.orderWebSocketService=orderWebSocketService;
         this.cartRepository = cartRepository;
         this.agriProductRepository = agriProductRepository;
-
+        this.shopRepository = shopRepository;
+        this.cloudinaryService =cloudinaryService;
+        
     }
 
 //------------  Single order code 
@@ -784,158 +806,122 @@ public class OrderServiceImpl implements OrderService {
  // ──────────────────────────────────────────────
     // Vendor marks order as ready → key decision point
     // ──────────────────────────────────────────────
+//    @Override
+//    @Transactional
+//    public OrderResponseDTO markOrderReady(String orderId, User vendor) {
+//        Order order = getOrderAndCheckOwnership(orderId, vendor);
+//
+//        if (order.getStatus() != Order.OrderStatus.ACCEPTED) {
+//            throw new BusinessValidationException("Order must be ACCEPTED before marking as ready");
+//        }
+//
+//        LocalDateTime now = LocalDateTime.now();
+//
+//        if (order.getDeliveryMode() == DeliveryMode.SELF_DELIVERY) {
+//            // ─── SELF-DELIVERY FLOW ──────────────────────────────────────
+//            order.setStatus(Order.OrderStatus.OUT_FOR_DELIVERY);
+//            
+//            // Optional: Generate delivery QR token for customer (fallback if needed)
+//            String deliveryToken = UUID.randomUUID().toString();
+//            order.setUserDeliveryToken(deliveryToken);
+//            order.setUserDeliveryTokenExpiry(now.plusMinutes(180)); // 3 hours for self-delivery
+//
+//            // IMPORTANT: Send clear notification to customer
+//            notificationService.sendNotification(
+//                order.getCustomer().getId(),
+//                "Order Ready - Self Delivery",
+//                "Your order #" + order.getId() + " is ready and will be delivered by the vendor soon!",
+//                null
+//            );
+//
+//            // Optional: Notify vendor himself for tracking
+//            notificationService.sendNotification(
+//                vendor.getId(),
+//                "Self-Delivery Order Ready",
+//                "Order #" + order.getId() + " is ready for self-delivery",
+//                null
+//            );
+//
+//        } else {
+//            // ─── DELIVERY_PARTNER FLOW ───────────────────────────────────
+//            String pickupToken = UUID.randomUUID().toString();
+//            order.setVendorPickupToken(pickupToken);
+//            order.setVendorPickupTokenExpiry(now.plusMinutes(30));
+//            order.setStatus(Order.OrderStatus.READY_FOR_PICKUP);
+//
+//            // Broadcast to all delivery partners
+//            notificationService.sendNotificationToRole(
+//                "DELIVERY",
+//                "New Pickup Ready",
+//                "Order #" + order.getId() + " is ready for pickup at vendor shop",
+//                Map.of("orderId", order.getId(), "vendorId", vendor.getId().toString())
+//            );
+//        }
+//
+//        order.setUpdatedAt(now);
+//        orderRepository.save(order);
+//        addStatusHistory(order, order.getStatus().name());
+//     // ← Real-time WebSocket update
+//        notifyOrderUpdate(order, null, null);
+//        return mapToResponse(order);
+//    }
+    
+    
+
+  //------------------ otp 
     @Override
     @Transactional
     public OrderResponseDTO markOrderReady(String orderId, User vendor) {
         Order order = getOrderAndCheckOwnership(orderId, vendor);
-
+        
         if (order.getStatus() != Order.OrderStatus.ACCEPTED) {
-            throw new BusinessValidationException("Order must be ACCEPTED before marking as ready");
+            throw new BusinessValidationException("Order must be ACCEPTED before marking ready");
         }
 
         LocalDateTime now = LocalDateTime.now();
 
         if (order.getDeliveryMode() == DeliveryMode.SELF_DELIVERY) {
-            // ─── SELF-DELIVERY FLOW ──────────────────────────────────────
+            // ─── OTP FLOW for SELF_DELIVERY ───────────────────────────────
             order.setStatus(Order.OrderStatus.OUT_FOR_DELIVERY);
-            
-            // Optional: Generate delivery QR token for customer (fallback if needed)
-            String deliveryToken = UUID.randomUUID().toString();
-            order.setUserDeliveryToken(deliveryToken);
-            order.setUserDeliveryTokenExpiry(now.plusMinutes(180)); // 3 hours for self-delivery
 
-            // IMPORTANT: Send clear notification to customer
-            notificationService.sendNotification(
-                order.getCustomer().getId(),
-                "Order Ready - Self Delivery",
-                "Your order #" + order.getId() + " is ready and will be delivered by the vendor soon!",
-                null
-            );
+            // Generate 6-digit OTP
+            String otp = String.format("%06d", new java.security.SecureRandom().nextInt(999999));
+            order.setDeliveryOtp(otp);
+            order.setDeliveryOtpUsed(false);
+            // No expiry as per your request
 
-            // Optional: Notify vendor himself for tracking
+            // Save
+            orderRepository.save(order);
+            addStatusHistory(order, "OUT_FOR_DELIVERY_OTP_GENERATED");
+
+            // Notify vendor (no notification to customer – OTP shown in app)
             notificationService.sendNotification(
                 vendor.getId(),
-                "Self-Delivery Order Ready",
-                "Order #" + order.getId() + " is ready for self-delivery",
+                "Order Ready – OTP Generated",
+                "Order #" + order.getId() + " is ready.\nAsk customer for 6-digit OTP shown in their app.",
                 null
             );
-
         } else {
-            // ─── DELIVERY_PARTNER FLOW ───────────────────────────────────
+            // DELIVERY_PARTNER – keep QR logic (unchanged)
             String pickupToken = UUID.randomUUID().toString();
             order.setVendorPickupToken(pickupToken);
             order.setVendorPickupTokenExpiry(now.plusMinutes(30));
             order.setStatus(Order.OrderStatus.READY_FOR_PICKUP);
-
-            // Broadcast to all delivery partners
+            
             notificationService.sendNotificationToRole(
                 "DELIVERY",
                 "New Pickup Ready",
-                "Order #" + order.getId() + " is ready for pickup at vendor shop",
-                Map.of("orderId", order.getId(), "vendorId", vendor.getId().toString())
+                "Order #" + order.getId() + " ready for pickup",
+                Map.of("orderId", order.getId())
             );
         }
 
         order.setUpdatedAt(now);
         orderRepository.save(order);
-        addStatusHistory(order, order.getStatus().name());
-     // ← Real-time WebSocket update
         notifyOrderUpdate(order, null, null);
-        return mapToResponse(order);
-    }
-    
-    
- // ──────────────────────────────────────────────
-    // Delivery Partner scans QR (pickup or delivery)
-    // ──────────────────────────────────────────────
-    @Override
-    @Transactional
-    public OrderResponseDTO scanToken(String orderId, ScanRequestDTO scanRequest, User scanner) {
-        // Only DELIVERY role can scan
-        if (scanner.getRole() == null || !"DELIVERY".equals(scanner.getRole().getName())) {
-            throw new ForbiddenException("Only delivery partners can scan QR codes");
-        }
-
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
-
-        String providedToken = scanRequest.token();
-        String type = scanRequest.type();
-
-        if ("VENDOR_PICKUP".equals(type)) {
-            // ─── Pickup Scan ───────────────────────────────────────────
-            if (!providedToken.equals(order.getVendorPickupToken())) {
-                throw new BusinessValidationException("Invalid pickup token");
-            }
-            if (LocalDateTime.now().isAfter(order.getVendorPickupTokenExpiry())) {
-                throw new BusinessValidationException("Pickup token expired");
-            }
-            if (order.getStatus() != Order.OrderStatus.READY_FOR_PICKUP) {
-                throw new BusinessValidationException("Order not ready for pickup");
-            }
-
-            order.setVendorPickupToken(null); // used
-            order.setVendorPickupTokenExpiry(null);
-            order.setDeliveryPartner(scanner);
-            order.setPickupTime(LocalDateTime.now());
-            order.setStatus(Order.OrderStatus.PICKED_UP);
-
-            // Auto-create delivery QR for customer
-            String deliveryToken = UUID.randomUUID().toString();
-            order.setUserDeliveryToken(deliveryToken);
-            order.setUserDeliveryTokenExpiry(LocalDateTime.now().plusMinutes(90));
-            order.setStatus(Order.OrderStatus.OUT_FOR_DELIVERY);
-
-            orderRepository.save(order);
-            addStatusHistory(order, "PICKED_UP");
-            addStatusHistory(order, "OUT_FOR_DELIVERY");
-
-            notificationService.sendNotification(
-                    order.getCustomer().getId(),
-                    "Order Picked Up",
-                    "Your order #" + order.getId() + " is now out for delivery",
-                    null
-            );
-
-        } else if ("USER_DELIVERY".equals(type)) {
-            // ─── Delivery Confirmation Scan ────────────────────────────
-            if (!providedToken.equals(order.getUserDeliveryToken())) {
-                throw new IllegalArgumentException("Invalid delivery token");
-            }
-            if (LocalDateTime.now().isAfter(order.getUserDeliveryTokenExpiry())) {
-                throw new IllegalArgumentException("Delivery token expired");
-            }
-            if (order.getStatus() != Order.OrderStatus.OUT_FOR_DELIVERY) {
-                throw new IllegalStateException("Order not out for delivery");
-            }
-            if (!order.getDeliveryPartner().getId().equals(scanner.getId())) {
-                throw new ForbiddenException("You are not the assigned delivery partner");
-            }
-
-            order.setUserDeliveryToken(null); // used
-            order.setUserDeliveryTokenExpiry(null);
-            order.setStatus(Order.OrderStatus.DELIVERED);
-            order.setDeliveredAt(LocalDateTime.now());
-            order.setUpdatedAt(LocalDateTime.now());
-
-            orderRepository.save(order);
-            addStatusHistory(order, "DELIVERED");
-
-            notificationService.sendNotification(
-                    order.getCustomer().getId(),
-                    "Order Delivered",
-                    "Your order #" + order.getId() + " has been successfully delivered!",
-                    null
-            );
-
-        } else {
-            throw new IllegalArgumentException("Invalid scan type: " + type);
-        }
 
         return mapToResponse(order);
     }
-    
-    
     
     
  // ──────────────────────────────────────────────
@@ -979,9 +965,11 @@ public class OrderServiceImpl implements OrderService {
         history.setChangedAt(LocalDateTime.now());
         statusHistoryRepository.save(history);
     }
-
     
-    private OrderResponseDTO mapToResponse(Order order) {
+    
+  //-----------
+    public OrderResponseDTO mapToResponse(Order order) {
+        // Map items
         List<OrderItemResponseDTO> items = order.getItems().stream()
                 .map(item -> new OrderItemResponseDTO(
                         item.getId(),
@@ -993,28 +981,47 @@ public class OrderServiceImpl implements OrderService {
                 ))
                 .toList();
 
-        // Map address (single entity – safe)
+        // Map delivery address (null-safe)
         OrderAddressDTO addressDto = null;
         if (order.getDeliveryAddress() != null) {
             CustomerAddress addr = order.getDeliveryAddress();
             addressDto = new OrderAddressDTO(
-            	    addr.getId(),
-            	    addr.getAddressLine(),
-            	    addr.getAreaDetails(),
-            	    addr.getLandmark(),
-            	    addr.getPincode(),
-            	    addr.getTownCity(),
-            	    addr.getState(),
-            	    addr.getLatitude(),
-            	    addr.getLongitude(),
-            	    addr.getAddressType() != null ? addr.getAddressType().name() : null,
-            	    addr.isDefaultAddress()
-            	);
+                    addr.getId(),
+                    addr.getAddressLine(),
+                    addr.getAreaDetails(),
+                    addr.getLandmark(),
+                    addr.getPincode(),
+                    addr.getTownCity(),
+                    addr.getState(),
+                    addr.getLatitude(),
+                    addr.getLongitude(),
+                    addr.getAddressType() != null ? addr.getAddressType().name() : null,
+                    addr.isDefaultAddress()
+            );
         }
+
+        // Control OTP visibility – only show to the authenticated CUSTOMER
+        String otpToShow = null;
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated()) {
+            Object principal = auth.getPrincipal();
+            if (principal instanceof Customer currentCustomer) {
+                if (order.getCustomer() != null &&
+                    order.getCustomer().getId().equals(currentCustomer.getId()) &&
+                    order.getDeliveryMode() == DeliveryMode.SELF_DELIVERY &&
+                    !order.isDeliveryOtpUsed() &&
+                    order.getDeliveryOtp() != null) {
+                    
+                    otpToShow = order.getDeliveryOtp();  // Safe: only rightful customer sees it
+                }
+            }
+        }
+
+        // Build DTO with ALL fields in exact order of your record
         return new OrderResponseDTO(
                 order.getId(),
-                order.getCustomer() != null ? order.getCustomer().getId() : null,      // ← Only ID
-                order.getMerchant() != null ? order.getMerchant().getId() : null,      // ← Only ID
+                order.getCustomer() != null ? order.getCustomer().getId() : null,
+                order.getMerchant() != null ? order.getMerchant().getId() : null,
                 order.getSubtotal(),
                 order.getDiscountAmount(),
                 order.getDeliveryCharge(),
@@ -1023,6 +1030,7 @@ public class OrderServiceImpl implements OrderService {
                 order.getStatus() != null ? order.getStatus().name() : null,
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
+                order.getDeliveredAt(),                     // NEW – delivered timestamp
                 items,
                 order.getCancelReason(),
                 order.getCancelledBy(),
@@ -1031,13 +1039,16 @@ public class OrderServiceImpl implements OrderService {
                 order.getUserDeliveryToken(),
                 order.getDeliveryPartner() != null ? order.getDeliveryPartner().getId() : null,
                 order.getPickupTime(),
-                addressDto
+                addressDto,
+                order.getDeliveryMode() != null ? order.getDeliveryMode().name() : null,  // NEW
+                otpToShow,                                        // NEW – controlled OTP
+                order.getDeliveryProofPhotoUrl()                  // NEW – now compiles!
         );
     }
     
     
-  
-
+    
+    
     @Override
     @Transactional
     public OrderResponseDTO rejectOrder(String orderId, User vendor) {
@@ -1386,4 +1397,588 @@ public class OrderServiceImpl implements OrderService {
     public boolean hasPendingOrders(Long vendorId) {
         return orderRepository.existsByMerchant_IdAndStatus(vendorId, OrderStatus.PENDING);
     }
+    
+    
+ // In OrderServiceImpl.java
+
+ // ──────────────────────────────────────────────
+ // Vendor refreshes Pickup QR (DELIVERY_PARTNER mode only)
+ // Called when vendor clicks "Show Pickup QR" button
+ // ──────────────────────────────────────────────
+ @Override
+ @Transactional
+ public Order refreshVendorPickupQR(String orderId, User vendor) {
+     Order order = getOrderAndCheckOwnership(orderId, vendor);
+
+     if (order.getDeliveryMode() != DeliveryMode.DELIVERY_PARTNER) {
+         throw new BusinessValidationException("Pickup QR is only available in DELIVERY_PARTNER mode");
+     }
+
+     if (order.getStatus() != Order.OrderStatus.READY_FOR_PICKUP) {
+         throw new BusinessValidationException("Order must be READY_FOR_PICKUP to generate pickup QR");
+     }
+
+     // Generate fresh token (old one becomes invalid)
+     order.refreshVendorPickupToken();  // 10 minutes
+
+     orderRepository.save(order);
+     addStatusHistory(order, "VENDOR_PICKUP_QR_REFRESHED");
+
+     // Optional: Notify delivery partners
+     notificationService.sendNotificationToRole(
+         "DELIVERY",
+         "Pickup QR Ready / Refreshed",
+         "Order #" + orderId + " – Pickup QR available (valid 10 min)",
+         Map.of("orderId", orderId)
+     );
+
+     return order;
+ }
+
+ // ──────────────────────────────────────────────
+ // Customer refreshes Delivery QR
+ // Called when customer clicks "Show Delivery QR" button
+ // Blocks after delivery / cancellation
+ // ──────────────────────────────────────────────
+ @Override
+ @Transactional
+ public Order refreshCustomerDeliveryQR(String orderId, Customer customer) {
+     Order order = orderRepository.findById(orderId)
+             .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+     if (!order.getCustomer().getId().equals(customer.getId())) {
+         throw new ForbiddenException("This is not your order");
+     }
+
+     // IMPORTANT: Block QR generation after final status
+     if (order.getStatus() == Order.OrderStatus.DELIVERED ||
+         order.getStatus() == Order.OrderStatus.CANCELLED ||
+         order.getStatus() == Order.OrderStatus.REJECTED) {
+         throw new BusinessValidationException("Cannot show delivery QR – order is already delivered or cancelled");
+     }
+
+     if (order.getStatus() != Order.OrderStatus.OUT_FOR_DELIVERY) {
+         throw new BusinessValidationException("Cannot show delivery QR yet – order not out for delivery");
+     }
+
+     // Generate fresh token every time (old token becomes invalid automatically)
+     order.refreshCustomerDeliveryToken();  // 5 minutes
+
+     orderRepository.save(order);
+     addStatusHistory(order, "CUSTOMER_DELIVERY_QR_REFRESHED");
+
+     // Notify who will scan it
+     Long scannerId = order.getDeliveryMode() == DeliveryMode.SELF_DELIVERY
+             ? order.getMerchant().getId()
+             : (order.getDeliveryPartner() != null ? order.getDeliveryPartner().getId() : null);
+
+     if (scannerId != null) {
+         notificationService.sendNotification(
+             scannerId,
+             "Customer Ready – Scan Delivery QR",
+             "Customer for order #" + orderId + " has opened delivery QR (valid 5 min). Scan now.",
+             Map.of("orderId", orderId)
+         );
+     }
+
+     return order;
+ }
+
+ 
+ @Override
+ @Transactional
+ public OrderResponseDTO scanToken(String orderId, ScanRequestDTO scanRequest, User scanner) {
+     Order order = orderRepository.findById(orderId)
+             .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+     String providedToken = scanRequest.token();
+     String type = scanRequest.type();
+
+     // ─── Common validations ────────────────────────────────────────
+     if (providedToken == null || providedToken.trim().isEmpty()) {
+         throw new BusinessValidationException("Token is required");
+     }
+     if (!"VENDOR_PICKUP".equals(type) && !"USER_DELIVERY".equals(type)) {
+         throw new IllegalArgumentException("Invalid scan type: " + type);
+     }
+
+     // ─── VENDOR_PICKUP (Pickup from vendor shop) ───────────────────
+     if ("VENDOR_PICKUP".equals(type)) {
+         // Only DELIVERY_PARTNER mode has pickup QR
+         if (order.getDeliveryMode() != DeliveryMode.DELIVERY_PARTNER) {
+             throw new BusinessValidationException("Pickup QR scan only allowed in DELIVERY_PARTNER mode");
+         }
+
+         // Only delivery partner can scan pickup
+         if (scanner.getRole() == null || !"DELIVERY".equals(scanner.getRole().getName())) {
+             throw new ForbiddenException("Only delivery partners can scan vendor pickup QR");
+         }
+
+         if (!providedToken.equals(order.getVendorPickupToken())) {
+             throw new BusinessValidationException("Invalid pickup token");
+         }
+         if (LocalDateTime.now().isAfter(order.getVendorPickupTokenExpiry())) {
+             throw new BusinessValidationException("Pickup token expired");
+         }
+         if (order.getStatus() != Order.OrderStatus.READY_FOR_PICKUP) {
+             throw new BusinessValidationException("Order not ready for pickup");
+         }
+
+         // Success
+         order.setVendorPickupToken(null); // used
+         order.setVendorPickupTokenExpiry(null);
+         order.setDeliveryPartner(scanner);
+         order.setPickupTime(LocalDateTime.now());
+         order.setStatus(Order.OrderStatus.PICKED_UP);
+
+         // Auto-create delivery QR for customer (longer expiry)
+         String deliveryToken = UUID.randomUUID().toString();
+         order.setUserDeliveryToken(deliveryToken);
+         order.setUserDeliveryTokenExpiry(LocalDateTime.now().plusMinutes(90));
+
+         order.setStatus(Order.OrderStatus.OUT_FOR_DELIVERY);
+
+         orderRepository.save(order);
+         addStatusHistory(order, "PICKED_UP");
+         addStatusHistory(order, "OUT_FOR_DELIVERY");
+
+         notificationService.sendNotification(
+                 order.getCustomer().getId(),
+                 "Order Picked Up",
+                 "Your order #" + order.getId() + " is now out for delivery",
+                 null
+         );
+     }
+
+     // ─── USER_DELIVERY (Delivery confirmation at customer door) ─────
+     else if ("USER_DELIVERY".equals(type)) {
+         if (!providedToken.equals(order.getUserDeliveryToken())) {
+             throw new BusinessValidationException("Invalid delivery token");
+         }
+         if (LocalDateTime.now().isAfter(order.getUserDeliveryTokenExpiry())) {
+             throw new BusinessValidationException("Delivery token expired");
+         }
+         if (order.getStatus() != Order.OrderStatus.OUT_FOR_DELIVERY) {
+             throw new BusinessValidationException("Order not out for delivery");
+         }
+
+         // WHO CAN SCAN? Depends on delivery mode
+         if (order.getDeliveryMode() == DeliveryMode.SELF_DELIVERY) {
+             // Vendor scans in self-delivery
+             if (!scanner.getId().equals(order.getMerchant().getId())) {
+                 throw new ForbiddenException("Only the vendor can scan delivery QR in SELF_DELIVERY mode");
+             }
+         } else {
+             // Delivery partner scans in partner mode
+             if (order.getDeliveryPartner() == null || !order.getDeliveryPartner().getId().equals(scanner.getId())) {
+                 throw new ForbiddenException("You are not the assigned delivery partner");
+             }
+         }
+
+         // Success - mark delivered
+         order.setUserDeliveryToken(null); // used - one-time
+         order.setUserDeliveryTokenExpiry(null);
+         order.setStatus(Order.OrderStatus.DELIVERED);
+         order.setDeliveredAt(LocalDateTime.now());
+         order.setUpdatedAt(LocalDateTime.now());
+
+         orderRepository.save(order);
+         addStatusHistory(order, "DELIVERED");
+
+         notificationService.sendNotification(
+                 order.getCustomer().getId(),
+                 "Order Delivered ✓",
+                 "Your order #" + order.getId() + " has been successfully delivered!",
+                 null
+         );
+
+         // Notify vendor too
+         notificationService.sendNotification(
+                 order.getMerchant().getId(),
+                 "Delivery Confirmed",
+                 "Order #" + order.getId() + " delivered and confirmed via QR scan",
+                 null
+         );
+     }
+
+     return mapToResponse(order);
+ }
+//------------------------------
+ 
+ 
+ 
+//addded by aakanksha
+// ──────────────────────────────────────────────
+   //           ADMIN MANAGEMENT METHODS (added today)
+   // ──────────────────────────────────────────────
+
+ @Override
+ public List<AdminOrderOverviewDTO> getAllOrdersForAdmin(
+         String statusFilter,
+         Long merchantIdFilter,
+         LocalDate fromDate,
+         LocalDate toDate,
+         Pageable pageable) {
+
+     Specification<Order> spec = Specification.where(null);
+
+     if (statusFilter != null && !statusFilter.isBlank()) {
+         try {
+             OrderStatus status = OrderStatus.valueOf(statusFilter.toUpperCase());
+             spec = spec.and((root, query, cb) ->
+                     cb.equal(root.get("status"), status));
+         } catch (IllegalArgumentException e) {
+             throw new BusinessValidationException("Invalid status filter: " + statusFilter);
+         }
+     }
+
+     if (merchantIdFilter != null) {
+         spec = spec.and((root, query, cb) ->
+                 cb.equal(root.get("merchant").get("id"), merchantIdFilter));
+     }
+
+     if (fromDate != null) {
+         spec = spec.and((root, query, cb) ->
+                 cb.greaterThanOrEqualTo(root.get("createdAt"), fromDate.atStartOfDay()));
+     }
+
+     if (toDate != null) {
+         spec = spec.and((root, query, cb) ->
+                 cb.lessThanOrEqualTo(root.get("createdAt"), toDate.plusDays(1).atStartOfDay()));
+     }
+
+     // Now this is correct — returns Page<Order>
+     Page<Order> pageResult = orderRepository.findAll(pageable);
+
+     // Extract the content (list of orders for current page)
+     return pageResult.getContent()
+             .stream()
+             .map(this::toAdminOverviewDTO)
+             .toList();
+ }
+   
+   private AdminOrderOverviewDTO toAdminOverviewDTO(Order o) {
+       // Shop info
+       String shopName = null;
+       String shopPhoto = null;
+       if (o.getMerchant() != null) {
+           Shop shop = shopRepository.findByUserId(o.getMerchant().getId()).orElse(null);
+           shopName = (shop != null) ? shop.getShopName() : o.getMerchant().getBusinessName();
+           shopPhoto = (shop != null) ? shop.getShopPhoto() : null;
+       }
+
+       // Items summary with correct product names
+       List<OrderItemSummaryDTO> itemsSummary = o.getItems().stream()
+               .map(item -> {
+                   String productName = "Unknown Product";
+                   if (item.getProduct() != null) {
+                       productName = item.getProduct().getProductName();
+                   } else if (item.getWomenProduct() != null) {
+                       productName = item.getWomenProduct().getName();
+                   } else if (item.getAgriProduct() != null) {
+                       productName = item.getAgriProduct().getAgriproductName();
+                   }
+                   return new OrderItemSummaryDTO(
+                           item.getId(),
+                           productName,
+                           item.getQuantity(),
+                           item.getTotalPrice()
+                   );
+               })
+               .limit(5)
+               .collect(Collectors.toList());
+    // Fetch histories explicitly using repository (no lazy loading problem)
+       List<OrderStatusHistory> histories = statusHistoryRepository.findByOrderOrderByChangedAtDesc(o);
+
+       // Now stream over the fetched list
+       List<StatusHistorySummaryDTO> recentHistory = histories.stream()
+               .limit(5)  // already sorted by repository
+               .map(h -> new StatusHistorySummaryDTO(
+                       h.getStatus(),
+                       h.getChangedAt()
+               ))
+               .collect(Collectors.toList());
+       
+       return new AdminOrderOverviewDTO(
+               o.getId(),
+               o.getCustomer() != null ? o.getCustomer().getId() : null,
+               o.getCustomer() != null ? o.getCustomer().getFullName() : null,
+               o.getMerchant() != null ? o.getMerchant().getId() : null,
+               shopName,
+               shopPhoto,
+               o.getStatus() != null ? o.getStatus().name() : null,
+               o.getPaymentMode(),
+               o.getPaymentStatus(),
+               o.getTotalPrice(),
+               o.getCreatedAt(),
+               o.getUpdatedAt(),
+               o.getDeliveredAt(),
+               o.getDeliveryMode() != null ? o.getDeliveryMode().name() : null,
+               o.getCancelReason(),
+               o.getCancelledBy(),
+               itemsSummary,
+               recentHistory
+       );
+   }
+
+   @Override
+   public AdminOrderDetailDTO getOrderDetailForAdmin(String orderId) {
+       Order order = orderRepository.findById(orderId)
+               .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+
+       // Fetch shop name safely (most important fix)
+       String merchantShopName = null;
+       if (order.getMerchant() != null) {
+           Shop shop = shopRepository.findByUserId(order.getMerchant().getId()).orElse(null);
+           merchantShopName = (shop != null) ? shop.getShopName() : order.getMerchant().getBusinessName();
+       }
+
+       return new AdminOrderDetailDTO(
+               order.getId(),
+
+               // Customer summary
+               new CustomerSummaryDTO(
+                       order.getCustomer() != null ? order.getCustomer().getId() : null,
+                       order.getCustomer() != null ? order.getCustomer().getFullName() : null,
+                       order.getCustomer() != null ? order.getCustomer().getPhone() : null
+               ),
+
+               // Merchant summary — fixed shop name
+               new MerchantSummaryDTO(
+                       order.getMerchant() != null ? order.getMerchant().getId() : null,
+                       merchantShopName,  // ← now correct & safe
+                       order.getMerchant() != null ? order.getMerchant().getPhone() : null
+               ),
+
+               // Order basic fields
+               order.getStatus() != null ? order.getStatus().name() : null,
+               order.getPaymentMode(),
+               order.getPaymentStatus(),
+               order.getSubtotal(),
+               order.getDiscountAmount(),
+               order.getDeliveryCharge(),
+               order.getTotalPrice(),
+               order.getPromoCode(),
+               order.getCreatedAt(),
+               order.getUpdatedAt(),
+               order.getDeliveredAt(),
+               order.getDeliveryMode() != null ? order.getDeliveryMode().name() : null,
+
+               // Address — pass directly (matches your record)
+               order.getDeliveryAddress(),
+
+               // Items — assuming mapToOrderItemResponseDTO is correct
+               order.getItems().stream()
+                       .map(this::mapToOrderItemResponseDTO)
+                       .collect(Collectors.toList()),
+
+               // Cancellation fields
+               order.getCancelReason(),
+               order.getCancelledBy(),
+               order.getCancelledAt(),
+
+               // Delivery partner
+               order.getDeliveryPartner() != null ? order.getDeliveryPartner().getId() : null,
+
+               order.getPickupTime()
+       );
+   }
+
+   @Override
+   @Transactional
+   public OrderResponseDTO updateOrderStatusByAdmin(
+           String orderId,
+           AdminOrderStatusUpdateDTO request,
+           User admin) {
+
+       Order order = orderRepository.findById(orderId)
+               .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+       OrderStatus newStatus;
+       try {
+           newStatus = OrderStatus.valueOf(request.newStatus().toUpperCase());
+       } catch (Exception e) {
+           throw new BusinessValidationException("Invalid status: " + request.newStatus());
+       }
+
+       if (order.getStatus() == OrderStatus.DELIVERED && newStatus != OrderStatus.DELIVERED) {
+           throw new BusinessValidationException("Cannot change status after DELIVERED");
+       }
+
+       order.setStatus(newStatus);
+       order.setUpdatedAt(LocalDateTime.now());
+
+       addStatusHistory(order, "ADMIN_CHANGED_TO_" + newStatus.name() +
+               (request.reason() != null ? " (" + request.reason() + ")" : ""));
+
+       orderRepository.save(order);
+
+       notificationService.sendNotification(
+               order.getCustomer().getId(),
+               "Order Status Updated by Admin",
+               "Order #" + order.getId() + " status changed to " + newStatus,
+               Map.of("type", "admin_action", "orderId", order.getId())
+       );
+
+       notifyOrderUpdate(order, "Status updated by admin", "ADMIN_UPDATE");
+
+       return mapToResponse(order);
+   }
+
+   @Override
+   @Transactional
+   public OrderResponseDTO cancelOrderByAdmin(String orderId, String reason, User admin) {
+       if (reason == null || reason.trim().isBlank()) {
+           throw new BusinessValidationException("Cancellation reason is required");
+       }
+
+       Order order = orderRepository.findById(orderId)
+               .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+       if (order.getStatus() == OrderStatus.CANCELLED) {
+           throw new BusinessValidationException("Order is already cancelled");
+       }
+
+       if (order.getStatus() == OrderStatus.DELIVERED) {
+           throw new BusinessValidationException("Cannot cancel delivered order");
+       }
+
+       order.setStatus(OrderStatus.CANCELLED);
+       order.setCancelReason(reason);
+       order.setCancelledBy("ADMIN");
+       order.setCancelledAt(LocalDateTime.now());
+       orderRepository.save(order);
+
+       addStatusHistory(order, "CANCELLED_BY_ADMIN");
+
+       notificationService.sendNotification(
+               order.getCustomer().getId(),
+               "Order Cancelled by Admin",
+               "Order #" + order.getId() + " was cancelled by admin: " + reason,
+               null
+       );
+
+       notificationService.sendNotification(
+               order.getMerchant().getId(),
+               "Order Cancelled by Admin",
+               "Order #" + order.getId() + " cancelled by admin: " + reason,
+               null
+       );
+
+       return mapToResponse(order);
+   }
+
+   @Override
+   @Transactional
+   public void forceDeleteOrder(String orderId, User admin) {
+       Order order = orderRepository.findById(orderId)
+               .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+       // 1. Restore stock for all items (your existing logic – keep it)
+       for (OrderItem item : order.getItems()) {
+           if (item.getProduct() != null) {
+               Product p = item.getProduct();
+               p.updateStock(-item.getQuantity()); // add back
+               productRepository.save(p);
+           }
+           if (item.getWomenProduct() != null) {
+               WomenProduct wp = item.getWomenProduct();
+               wp.setStock(wp.getStock() + item.getQuantity());
+               womenProductRepository.save(wp);
+           }
+           if (item.getAgriProduct() != null) {
+               BaseAgriProduct ap = item.getAgriProduct();
+               ap.setAgriquantity(ap.getAgriquantity() + item.getQuantity());
+               agriProductRepository.save(ap);
+           }
+       }
+
+       // 2. MOST IMPORTANT: Delete all status history entries first
+       statusHistoryRepository.deleteByOrder(order);
+
+       // 3. Now it's safe to delete the order itself
+       orderRepository.delete(order);
+
+       log.warn("Order {} force deleted by admin {}. History records also removed.",
+                orderId, admin != null ? admin.getId() : "unknown");
+   }
+
+   // ──────────────────────────────────────────────
+   //             HELPER MAPPING METHODS
+   // ──────────────────────────────────────────────
+
+   private OrderAddressDTO mapToOrderAddressDTO(CustomerAddress addr) {
+       if (addr == null) return null;
+       return new OrderAddressDTO(
+               addr.getId(),
+               addr.getAddressLine(),
+               addr.getAreaDetails(),
+               addr.getLandmark(),
+               addr.getPincode(),
+               addr.getTownCity(),
+               addr.getState(),
+               addr.getLatitude(),
+               addr.getLongitude(),
+               addr.getAddressType() != null ? addr.getAddressType().name() : null,
+               addr.isDefaultAddress()
+       );
+   }
+
+   private OrderItemResponseDTO mapToOrderItemResponseDTO(OrderItem item) {
+       return new OrderItemResponseDTO(
+               item.getId(),
+               item.getRealProductId(),
+               item.getQuantity(),
+               item.getPricePerUnit(),
+               item.getTotalPrice(),
+               item.getDisplayName()
+       );
+   }
+   
+   
+   
+   
+ //----- otp 
+   
+   @Override
+   @Transactional
+   public Order confirmDeliveryWithOtp(String orderId, String otp, MultipartFile proofPhoto, User vendor){
+       Order order = getOrderAndCheckOwnership(orderId, vendor);
+
+       if (order.getDeliveryMode() != DeliveryMode.SELF_DELIVERY) {
+           throw new BusinessValidationException("OTP confirmation only for SELF_DELIVERY");
+       }
+
+       if (order.getStatus() != Order.OrderStatus.OUT_FOR_DELIVERY) {
+           throw new BusinessValidationException("Order not out for delivery");
+       }
+
+       if (order.isDeliveryOtpUsed()) {
+           throw new BusinessValidationException("OTP already used");
+       }
+
+       if (!order.getDeliveryOtp().equals(otp)) {
+           throw new BusinessValidationException("Incorrect OTP");
+       }
+
+       // Upload proof photo
+       String photoUrl = cloudinaryService.upload(proofPhoto);
+       order.setDeliveryProofPhotoUrl(photoUrl);
+
+       // Confirm delivery
+       order.setDeliveryOtpUsed(true);
+       order.setStatus(Order.OrderStatus.DELIVERED);
+       order.setDeliveredAt(LocalDateTime.now());
+       order.setOtpUsedAt(LocalDateTime.now());
+       order.setDeliveryOtp(null); // clear
+
+       orderRepository.save(order);
+       addStatusHistory(order, "DELIVERED_VIA_OTP_PHOTO");
+
+       // Notifications
+       notificationService.sendNotification(order.getCustomer().getId(), "Delivered", "Order #" + orderId + " delivered", null);
+       notificationService.sendNotification(vendor.getId(), "Confirmed", "Order #" + orderId + " delivered with photo", null);
+
+       return order;
+   }
 }
